@@ -51,6 +51,7 @@ create table assets (
   created_by uuid default auth.uid() references profiles(id),
   condition_inspection_id uuid,                -- inspection that set the condition
   created_at timestamptz not null default now(),
+  inspection_every_days int check (inspection_every_days > 0), -- routine inspections; empty = none
   unique (id, panchayat_id)
 );
 create index on assets using gist (geometry);
@@ -76,7 +77,7 @@ create table works (
   work_type text not null check (work_type in
     ('construction','repair','maintenance','resurfacing','desilting','painting','electrical','other')),
   status text not null default 'proposed'
-    check (status in ('proposed','approved','in_progress','completed','cancelled')),
+    check (status in ('proposed','approved','in_progress','awaiting_check','completed','cancelled')),
   contractor text,
   cost numeric(12,2) check (cost >= 0),
   start_date date,
@@ -139,11 +140,11 @@ create table ai_results (
   created_at timestamptz not null default now()
 );
 
--- Inspections waiting to be done, raised by warranty watch or heavy rain
+-- Inspections waiting to be done: routine, or raised by warranty watch or heavy rain
 create table tasks (
   id uuid primary key default gen_random_uuid(),
   asset_id uuid not null references assets(id),
-  kind text not null check (kind in ('warranty','rain')),
+  kind text not null check (kind in ('warranty','rain','routine')),
   work_id uuid,                                   -- warranty tasks: the work under warranty
   alert_date date,                                -- rain tasks: the day of the rain alert
   outcome text check (outcome in ('flooded','blocked','damaged','fine')), -- after the rain
@@ -167,6 +168,30 @@ create table tasks (
 -- Any status counts, so a repeated run never recreates a finished or cancelled task
 create unique index on tasks (work_id) where kind = 'warranty';
 create unique index on tasks (asset_id, alert_date) where kind = 'rain';
+-- Routine tasks repeat, so only one may be open at a time
+create unique index on tasks (asset_id) where kind = 'routine' and status = 'open';
+
+-- Repair requests from field staff
+create table repair_requests (
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid not null references assets(id),   -- the road segment, for roads
+  inspection_id uuid not null,
+  description text not null,
+  severity condition_level not null,
+  status text not null default 'requested'
+    check (status in ('requested','approved','rejected')),
+  decision_reason text,
+  work_id uuid,                                   -- the work made on approval
+  requested_by uuid not null default auth.uid() references profiles(id),
+  decided_by uuid references profiles(id),
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key (inspection_id, asset_id) references inspections (id, asset_id),
+  foreign key (work_id, asset_id) references works (id, asset_id),
+  check (status <> 'rejected' or decision_reason is not null),
+  check ((status = 'approved') = (work_id is not null))
+);
+create index on repair_requests (asset_id);
 
 -- Entries from old registers. asset_id stays empty until someone maps the entry.
 create table old_records (
@@ -350,6 +375,31 @@ end $$;
 create trigger tasks_guard before update on tasks
 for each row execute function guard_task();
 
+-- An "after" photo moves the work to awaiting_check
+create function after_photo() returns trigger
+language plpgsql security definer set search_path = public, extensions as
+$$
+begin
+  update works set status = 'awaiting_check'
+  where id = new.work_id and status = 'in_progress';
+  return new;
+end $$;
+create trigger photos_after_work after insert on photos
+for each row when (new.stage = 'after' and new.work_id is not null)
+execute function after_photo();
+
+-- The database records who decided, and when
+create function stamp_decision() returns trigger
+language plpgsql set search_path = public, extensions as
+$$
+begin
+  new.decided_by := auth.uid();
+  new.decided_at := now();
+  return new;
+end $$;
+create trigger repair_requests_decision before update on repair_requests
+for each row execute function stamp_decision();
+
 create function stamp_link() returns trigger
 language plpgsql set search_path = public, extensions as
 $$
@@ -375,10 +425,10 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records'] loop
+  foreach t in array array['profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records','repair_requests'] loop
     execute format('create trigger %I after insert or update on %I for each row execute function write_audit()', t || '_audit', t);
   end loop;
-  foreach t in array array['panchayats','profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records','audit_log'] loop
+  foreach t in array array['panchayats','profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records','repair_requests','audit_log'] loop
     execute format('alter table %I enable row level security', t);
   end loop;
 end $$;
@@ -451,6 +501,14 @@ create policy edit_old_records on old_records for update to authenticated
   using (can_see(panchayat_id) and my_role() in ('officer','admin'))
   with check (can_see(panchayat_id));
 
+create policy read_requests on repair_requests for select to authenticated
+  using (can_see_asset(asset_id));
+create policy add_requests on repair_requests for insert to authenticated
+  with check (can_see_asset(asset_id) and requested_by = auth.uid());
+create policy decide_requests on repair_requests for update to authenticated
+  using (can_see_asset(asset_id) and my_role() in ('officer','admin') and status = 'requested')
+  with check (can_see_asset(asset_id) and status in ('approved','rejected'));
+
 create policy read_audit on audit_log for select to authenticated using (is_district_admin());
 
 -- Map view: geometry as GeoJSON; security_invoker keeps the rules above
@@ -476,13 +534,13 @@ $$;
 
 -- Grants. Supabase grants everything on new objects by default, so remove that first.
 revoke all on panchayats, profiles, assets, inspections, photos, works, flood_events,
-  ai_results, tasks, old_records, audit_log, assets_geo from public, anon, authenticated, service_role;
+  ai_results, tasks, old_records, repair_requests, audit_log, assets_geo from public, anon, authenticated, service_role;
 revoke all on sequence audit_log_id_seq from public, anon, authenticated, service_role;
 
 grant usage on schema public to authenticated, service_role;
 
 grant select on panchayats, profiles, assets, assets_geo, inspections, photos, works,
-  flood_events, ai_results, tasks, old_records, audit_log to authenticated, service_role;
+  flood_events, ai_results, tasks, old_records, repair_requests, audit_log to authenticated, service_role;
 
 grant insert, update on profiles, works to authenticated, service_role;
 grant insert on assets, inspections, flood_events to authenticated, service_role;
@@ -494,10 +552,14 @@ grant update (status, inspection_id, outcome, due_on, assigned_to) on tasks to a
 grant insert (id, panchayat_id, title, source, record_date, details, storage_path) on old_records
   to authenticated, service_role;
 grant update (title, source, record_date, details, asset_id) on old_records to authenticated, service_role;
+grant insert (id, asset_id, inspection_id, description, severity)
+  on repair_requests to authenticated, service_role;
+grant update (status, decision_reason, work_id)
+  on repair_requests to authenticated, service_role;
 grant insert (id, photo_id, detections, suggested) on ai_results to authenticated, service_role;
 
 grant update (code, type, name, panchayat_id, parent_id, owner_department, condition, geometry,
-  built_on, warranty_end, people_served, verified, active, low_lying, specs) on assets to authenticated, service_role;
+  built_on, warranty_end, people_served, verified, active, low_lying, specs, inspection_every_days) on assets to authenticated, service_role;
 grant update (review_status, review_reason) on photos to authenticated;
 grant update (confirmed, confirmed_detections, notes) on ai_results to authenticated;
 grant insert, update on panchayats to service_role;   -- loading master data

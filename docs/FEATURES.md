@@ -254,19 +254,20 @@ A block officer can approve when the panchayat officer is unavailable.
 - [ ] Add a helper to **change** rows. The helpers can only read and add now.
 - [ ] Add a helper to upload and open photos. Members 1, 2 and 4 need it.
 - [ ] Add a safe way to run daily jobs. Members 2 and 5 need it.
-- [ ] Make the database changes below and add tests for them.
+- [x] Database changes for the new workflow, with tests.
+- [ ] Later: the `notices` table.
 
 #### Database changes needed
 
-All are **New** proposals. Nothing here is in `docs/schema.sql` yet.
+The first four are in `docs/schema.sql`. A database made before them needs `docs/schema_update_1.sql`, run once. The screens do not use them yet.
 
-| Change | Why | Needed by |
-| --- | --- | --- |
-| `assets`: inspection interval in days | Routine inspections | Members 2, 3 |
-| `tasks`: new kind `routine`, one open task per asset | Routine inspections | Member 2 |
-| `repair_requests` table: asset, inspection, description, severity, status, decision reason, linked work | Field staff cannot add works, so requests need their own table | Members 1, 2 |
-| `works`: new status `awaiting_check` | Officer checks before closing | Members 1, 2, 4 |
-| `notices` table: work, text, status, date sent, reply | Track contractor replies | Member 5 |
+| Change | Why | Needed by | Status |
+| --- | --- | --- | --- |
+| `assets.inspection_every_days` | Routine inspections. Empty means no routine inspections, so the Add asset form must send it | Members 2, 3 | Done |
+| `tasks`: new kind `routine`, one open task per asset | Routine inspections | Member 2 | Done |
+| `repair_requests` table: asset, inspection, description, severity, status, decision reason, linked work | Field staff cannot add works, so requests need their own table | Members 1, 2 | Done |
+| `works`: new status `awaiting_check`, set when an "after" photo is added to a work in progress | Officer checks before closing | Members 1, 2, 4 | Done |
+| `notices` table: work, text, status, date sent, reply | Track contractor replies | Member 5 | Later |
 
 ---
 
@@ -631,14 +632,13 @@ Example: 75, 80, 40 and 60 give 30 + 20 + 8 + 9 = **67**.
 | Stage | Member 1 | Member 2 | Member 3 | Member 4 | Member 5 |
 | --- | --- | --- | --- | --- | --- |
 | **1. Base** | Change-row and photo helpers | Real nearby list | Map from the database | Collect road photos, start training | Agree priority values |
-| **2. Core** | Close a repair; database changes | Save inspections with photos | Save a new asset | Real scores and review | Real ranking and warranty list |
+| **2. Core** | Close a repair | Save inspections with photos | Save a new asset | Real scores and review | Real ranking and warranty list |
 | **3. Workflow** | Request approval; duplicate check | 200 m segments; routine tasks; repair requests | Officer approval; dashboard numbers | Before and after photos; reports | Warranty and rain tasks |
 | **4. Extras** | Old record linking | Offline sync | CSV upload; 3D from the database | Connect the AI model | Forecast; notice tracking |
 
 **Who waits for whom**
 - Everyone can read and add rows now. Changing rows and uploading photos need Member 1's stage 1.
 - Member 4's real scores need Member 2's photo upload.
-- Member 2's routine tasks and repair requests need Member 1's database changes.
 - Member 5's tasks appear on Member 2's task list.
 - Member 3's dashboard needs data from everyone, so finish it last in stage 3.
 

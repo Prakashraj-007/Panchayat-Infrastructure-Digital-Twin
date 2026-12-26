@@ -63,7 +63,7 @@ Any other profile gets no app role, and sign-in should refuse it.
 
 **Features and rules.** `docs/FEATURES.md` describes each feature.
 
-**Database tests.** Run `docs/schema.sql` once on a new Supabase project, then `docs/schema_test.sql`. The tests roll back everything they create.
+**Database tests.** Run `docs/schema.sql` once on a new Supabase project, then `docs/schema_test.sql`. The tests roll back everything they create. A database made before a `docs/schema_update_*.sql` file was added needs that file, run once.
 
 ## Planned connections
 
