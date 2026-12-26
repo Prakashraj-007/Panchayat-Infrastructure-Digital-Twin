@@ -1,0 +1,52 @@
+import { Field, Input, Select } from '@/shared/components/ui'
+import { assetTypeLabel, assetTypes, conditionLabel, conditions } from '@/shared/labels'
+import type { Asset } from '@/shared/types'
+
+export interface Filters {
+  search: string
+  type: string
+  condition: string
+  panchayat: string
+}
+export const noFilters: Filters = { search: '', type: '', condition: '', panchayat: '' }
+
+export function matches(asset: Asset, f: Filters) {
+  return (
+    (!f.type || asset.type === f.type) &&
+    (!f.condition || asset.condition === f.condition) &&
+    (!f.panchayat || asset.panchayat === f.panchayat) &&
+    `${asset.name} ${asset.id}`.toLowerCase().includes(f.search.trim().toLowerCase())
+  )
+}
+
+export function MapFilters({ assets, value, onChange }: { assets: Asset[]; value: Filters; onChange: (f: Filters) => void }) {
+  const set = (key: keyof Filters) => (e: { target: { value: string } }) => onChange({ ...value, [key]: e.target.value })
+  const panchayats = [...new Set(assets.map((a) => a.panchayat))].sort()
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="col-span-2">
+        <Field label="Search"><Input type="search" value={value.search} onChange={set('search')} placeholder="Name or asset ID" /></Field>
+      </div>
+      <Field label="Type">
+        <Select value={value.type} onChange={set('type')}>
+          <option value="">All types</option>
+          {assetTypes.map((t) => <option key={t} value={t}>{assetTypeLabel[t]}</option>)}
+        </Select>
+      </Field>
+      <Field label="Condition">
+        <Select value={value.condition} onChange={set('condition')}>
+          <option value="">All conditions</option>
+          {conditions.map((c) => <option key={c} value={c}>{conditionLabel[c]}</option>)}
+        </Select>
+      </Field>
+      <div className="col-span-2">
+        <Field label="Panchayat">
+          <Select value={value.panchayat} onChange={set('panchayat')}>
+            <option value="">All panchayats</option>
+            {panchayats.map((p) => <option key={p}>{p}</option>)}
+          </Select>
+        </Field>
+      </div>
+    </div>
+  )
+}

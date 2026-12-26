@@ -1,0 +1,34 @@
+# asset-passport
+
+Asset list and passport: details, work history, old-record linking, repair entry and closing.
+
+**Owner:** Member 1
+
+## What is mocked
+
+- `service.py` returns fixed example records. "501" endpoints save nothing.
+
+## Data needed
+
+- `assets`, `works`, `inspections`, `old_records`
+- Scanned old registers in Supabase Storage
+
+## API endpoints
+
+| Method | Path | Purpose | Now |
+|---|---|---|---|
+| GET | `/api/asset-passport/assets` | Asset list | Example |
+| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Example |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | 501 |
+| POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
+| POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |
+
+## Done means
+
+- Repairs can be added and closed, and the history updates at once.
+- Closing a repair asks for a completion date, final cost and photo.
+- Old records can be linked and unlinked, with the user recorded.
+- Links to a passport keep working for every asset ID.
+- `service.py` reads and writes the database, and no longer uses `core/sample.py`.
+
+Screens: `frontend/src/features/asset-passport`.

@@ -1,0 +1,20 @@
+/** Links between features. Features link by URL and never import each other. */
+export const paths = {
+  login: '/login',
+  dashboard: '/dashboard',
+  map: '/map',
+  addAsset: '/map/add',
+  assets: '/assets',
+  asset: (id: string) => `/assets/${encodeURIComponent(id)}`,
+  fieldUpdate: '/field-update',
+  fieldUpdateForm: (id: string) => `/field-update/${encodeURIComponent(id)}`,
+  photoReport: '/photo-report',
+  evidence: '/evidence',
+  evidenceDetail: (id: string) => `/evidence/${encodeURIComponent(id)}`,
+  map3d: '/map-3d',
+  roadSegments: '/road-segments',
+  duplicates: '/duplicate-alerts',
+  warranty: '/warranty',
+  rain: '/rain-inspections',
+  priority: '/repair-priority',
+}
