@@ -559,6 +559,122 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 
+-- === repair requests, routine tasks and checking a repair ===
+reset role;
+set local role anon;
+do $$ begin
+  perform 1 from public.repair_requests;
+  raise exception 'NOT BLOCKED: anon read repair requests';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true);
+set local role authenticated;
+insert into repair_requests (id, asset_id, inspection_id, description, severity) values ('90000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000005', 'Pothole', 'poor');
+insert into repair_requests (id, asset_id, inspection_id, description, severity) values ('90000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000005', 'Pothole', 'poor');
+do $$ begin assert ((select requested_by = auth.uid() and status = 'requested' from repair_requests where id = '90000000-0000-0000-0000-000000000001')), 'requester is recorded'; end $$;
+do $$ begin
+  insert into repair_requests (asset_id, inspection_id, description, severity, status) values ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000005', 'x', 'poor', 'approved');
+  raise exception 'NOT BLOCKED: field chose the status of a request';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  insert into repair_requests (asset_id, inspection_id, description, severity) values ('20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000005', 'x', 'poor');
+  raise exception 'NOT BLOCKED: request for another panchayat';
+exception when insufficient_privilege or foreign_key_violation then null;
+end $$;
+do $$ declare n int; begin
+  update repair_requests set status = 'rejected', decision_reason = 'x' where id = '90000000-0000-0000-0000-000000000001';
+  get diagnostics n = row_count;
+  assert n = 0, 'field decided a request';
+end $$;
+do $$ declare n int; begin
+  update assets set inspection_every_days = 5 where id = '20000000-0000-0000-0000-000000000001';
+  get diagnostics n = row_count;
+  assert n = 0, 'field changed the inspection interval';
+end $$;
+do $$ begin
+  insert into tasks (asset_id, kind, reason) values ('20000000-0000-0000-0000-000000000001', 'routine', 'x');
+  raise exception 'NOT BLOCKED: field created a task';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1"}', true);
+set local role authenticated;
+do $$ begin assert ((select count(*) from repair_requests) = 0), 'other area sees no requests'; end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001"}', true);
+set local role authenticated;
+update assets set inspection_every_days = 28 where id = '20000000-0000-0000-0000-000000000001';
+do $$ begin assert ((select inspection_every_days from assets where id = '20000000-0000-0000-0000-000000000001') = 28), 'officer sets the interval'; end $$;
+do $$ begin
+  update assets set inspection_every_days = 0 where id = '20000000-0000-0000-0000-000000000001';
+  raise exception 'NOT BLOCKED: interval of zero days';
+exception when check_violation then null;
+end $$;
+do $$ begin
+  update repair_requests set status = 'rejected' where id = '90000000-0000-0000-0000-000000000001';
+  raise exception 'NOT BLOCKED: rejected without a reason';
+exception when check_violation then null;
+end $$;
+do $$ begin
+  update repair_requests set status = 'approved' where id = '90000000-0000-0000-0000-000000000001';
+  raise exception 'NOT BLOCKED: approved without a work';
+exception when check_violation then null;
+end $$;
+do $$ begin
+  update repair_requests set description = 'x' where id = '90000000-0000-0000-0000-000000000001';
+  raise exception 'NOT BLOCKED: officer rewrote a request';
+exception when insufficient_privilege then null;
+end $$;
+insert into works (id, asset_id, title, work_type, status) values ('80000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Pothole', 'repair', 'approved');
+update repair_requests set status = 'approved', work_id = '80000000-0000-0000-0000-000000000003' where id = '90000000-0000-0000-0000-000000000001';
+update repair_requests set status = 'rejected', decision_reason = 'Not needed' where id = '90000000-0000-0000-0000-000000000002';
+do $$ begin assert ((select decided_by = auth.uid() and decided_at is not null from repair_requests where id = '90000000-0000-0000-0000-000000000001')), 'decider is recorded'; end $$;
+do $$ declare n int; begin
+  update repair_requests set status = 'rejected', work_id = null, decision_reason = 'x' where id = '90000000-0000-0000-0000-000000000001';
+  get diagnostics n = row_count;
+  assert n = 0, 'a decision was changed';
+end $$;
+insert into tasks (id, asset_id, kind, reason) values ('60000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000001', 'routine', 'Due');
+do $$ begin
+  insert into tasks (asset_id, kind, reason) values ('20000000-0000-0000-0000-000000000001', 'routine', 'again');
+  raise exception 'NOT BLOCKED: second open routine task';
+exception when unique_violation then null;
+end $$;
+update tasks set status = 'done', inspection_id = '30000000-0000-0000-0000-000000000005' where id = '60000000-0000-0000-0000-000000000009';
+insert into tasks (asset_id, kind, reason) values ('20000000-0000-0000-0000-000000000001', 'routine', 'Next one');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true);
+set local role authenticated;
+insert into photos (asset_id, work_id, stage, path, captured_at, file_hash) values ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000003', 'after', '20000000-0000-0000-0000-000000000001/w1.jpg', now(), 'hw1');
+do $$ begin assert ((select status from works where id = '80000000-0000-0000-0000-000000000003') = 'approved'), 'a photo must not move work that has not started'; end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001"}', true);
+set local role authenticated;
+update works set status = 'in_progress' where id = '80000000-0000-0000-0000-000000000003';
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true);
+set local role authenticated;
+insert into photos (asset_id, work_id, stage, path, captured_at, file_hash) values ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000003', 'before', '20000000-0000-0000-0000-000000000001/w2.jpg', now(), 'hw2');
+do $$ begin assert ((select status from works where id = '80000000-0000-0000-0000-000000000003') = 'in_progress'), 'a before photo must not move the work'; end $$;
+insert into photos (asset_id, work_id, stage, path, captured_at, file_hash) values ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000003', 'after', '20000000-0000-0000-0000-000000000001/w3.jpg', now(), 'hw3');
+do $$ begin assert ((select status from works where id = '80000000-0000-0000-0000-000000000003') = 'awaiting_check'), 'an after photo sends the work for checking'; end $$;
+do $$ declare n int; begin
+  update works set status = 'completed' where id = '80000000-0000-0000-0000-000000000003';
+  get diagnostics n = row_count;
+  assert n = 0, 'field completed a work';
+end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001"}', true);
+set local role authenticated;
+update works set status = 'completed' where id = '80000000-0000-0000-0000-000000000003';
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true);
+set local role authenticated;
+insert into photos (asset_id, work_id, stage, path, captured_at, file_hash) values ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000003', 'after', '20000000-0000-0000-0000-000000000001/w4.jpg', now(), 'hw4');
+do $$ begin assert ((select status from works where id = '80000000-0000-0000-0000-000000000003') = 'completed'), 'a late photo must not reopen the work'; end $$;
+
 reset role;
 do $$ begin assert ((select not prosecdef from pg_proc where oid = 'public.nearby_assets(double precision, double precision, integer)'::regprocedure)), 'nearby_assets must be security invoker'; end $$;
 
