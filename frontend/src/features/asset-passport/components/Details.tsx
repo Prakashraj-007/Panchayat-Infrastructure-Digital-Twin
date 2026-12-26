@@ -3,9 +3,15 @@ import { Facts, Panel } from '@/shared/components/ui'
 import { daysUntil, formatDate, formatRupees, relativeDays } from '@/shared/format'
 import { MapContainer } from '@/shared/map/MapContainer'
 import type { Asset, LngLat } from '@/shared/types'
+import type { PassportAsset } from '../api'
 
-export function Details({ asset }: { asset: Asset }) {
-  const pins = useMemo(() => [asset], [asset])
+const missing = 'Not recorded'
+
+export function Details({ asset }: { asset: PassportAsset }) {
+  // The map colours a pin by condition, so an asset not inspected yet has none.
+  const pins = useMemo(() => (asset.condition ? [{ ...asset, condition: asset.condition }] : []), [asset])
+  // The shared map only reads a pin's position, type, name and condition.
+  const mapPins = pins as unknown as Asset[]
   const fitTo = useMemo<LngLat[]>(() => [[asset.lng, asset.lat]], [asset])
   const warranty = asset.warrantyEndsOn
   return (
@@ -15,17 +21,17 @@ export function Details({ asset }: { asset: Asset }) {
           <Facts items={[
             ['Block', asset.block],
             ['Panchayat', asset.panchayat],
-            ['Built', formatDate(asset.builtOn)],
-            ['Last inspected', formatDate(asset.lastInspectedOn)],
-            ['Cost', formatRupees(asset.cost)],
-            ['Contractor', asset.contractor],
+            ['Built', asset.builtOn ? formatDate(asset.builtOn) : missing],
+            ['Last inspected', asset.lastInspectedOn ? formatDate(asset.lastInspectedOn) : missing],
+            ['Cost', asset.cost === null ? missing : formatRupees(asset.cost)],
+            ['Contractor', asset.contractor ?? missing],
             ['Warranty', warranty ? `${daysUntil(warranty) < 0 ? 'Ended' : 'Ends'} ${formatDate(warranty)}, ${relativeDays(daysUntil(warranty))}` : 'None on record'],
           ]} />
         </Panel>
         <Panel title="Measurements"><Facts items={Object.entries(asset.specs)} /></Panel>
       </div>
       <Panel title="Location">
-        <MapContainer className="h-72 rounded-md" pins={pins} fitTo={fitTo} />
+        <MapContainer className="h-72 rounded-md" pins={mapPins} fitTo={fitTo} />
         <p className="mt-2 text-sm text-muted tabular-nums">{asset.lat.toFixed(4)} N, {asset.lng.toFixed(4)} E (approximate)</p>
       </Panel>
     </div>

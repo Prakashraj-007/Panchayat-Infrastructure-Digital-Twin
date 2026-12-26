@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { AssetTypeTag, ConditionBadge, Input, Loaded, Page } from '@/shared/components/ui'
+import { AssetTypeTag, Input, Loaded, Page } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
 import { getAssets } from '../api'
+import { Condition } from '../components/Condition'
 
 export function AssetListPage() {
   const result = useApi('assets', getAssets)
@@ -24,7 +25,7 @@ export function AssetListPage() {
                     <span className="min-w-0"><span className="block font-semibold">{a.name}</span><span className="block text-sm text-muted">{a.id}</span></span>
                     <span className="max-md:hidden"><AssetTypeTag type={a.type} /></span>
                     <span className="text-sm text-muted max-md:hidden">{a.panchayat}</span>
-                    <span><ConditionBadge condition={a.condition} /></span>
+                    <span><Condition value={a.condition} /></span>
                     <ChevronRight size={18} className="text-muted" aria-hidden />
                   </Link>
                 </li>

@@ -6,7 +6,7 @@ Asset list and passport: details, work history, old-record linking, repair entry
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- The list and passport come from the database. "501" endpoints save nothing yet. Test records: `docs/test_data.sql`.
 
 ## Data needed
 
@@ -17,8 +17,8 @@ Asset list and passport: details, work history, old-record linking, repair entry
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-passport/assets` | Asset list | Example |
-| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Example |
+| GET | `/api/asset-passport/assets` | Asset list | Real |
+| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
 | POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | 501 |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
 | POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |

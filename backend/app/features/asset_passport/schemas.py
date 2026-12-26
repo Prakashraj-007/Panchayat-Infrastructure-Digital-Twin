@@ -1,7 +1,18 @@
+import datetime as dt
 from datetime import date
 from typing import Literal
 
 from app.core.schemas import ApiModel, Asset, Condition
+
+
+class PassportAsset(Asset):
+    """An asset from the database, where some facts may not be recorded yet."""
+
+    condition: Condition | None
+    built_on: date | None
+    last_inspected_on: date | None
+    contractor: str | None
+    cost: int | None
 
 
 class Inspection(ApiModel):
@@ -21,23 +32,23 @@ class Work(ApiModel):
         "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
     ]
     status: Literal["open", "completed"]
-    started_on: date
+    started_on: date | None
     completed_on: date | None
-    cost: int
-    contractor: str
-    scheme: str
+    cost: int | None
+    contractor: str | None
+    scheme: str | None
 
 
 class OldRecord(ApiModel):
     id: str
     title: str
     source: str
-    date: date
+    date: dt.date | None
     linked: bool
 
 
 class Passport(ApiModel):
-    asset: Asset
+    asset: PassportAsset
     inspections: list[Inspection]
     works: list[Work]
     old_records: list[OldRecord]

@@ -33,7 +33,7 @@ export function Repairs({ passport, onError }: { passport: Passport; onError: (m
             <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div>
                 <p className="font-semibold">{w.title}</p>
-                <p className="text-sm text-muted">Started {formatDate(w.startedOn)}. {formatRupees(w.cost)}.</p>
+                <p className="text-sm text-muted">{w.startedOn ? `Started ${formatDate(w.startedOn)}.` : 'Not started.'}{w.cost !== null && ` ${formatRupees(w.cost)}.`}</p>
               </div>
               <Button variant="secondary" onClick={() => closeRepair(w.id).then(() => notSaved('The repair is still open.'), failed)}>Close repair</Button>
             </li>
@@ -53,7 +53,7 @@ export function Repairs({ passport, onError }: { passport: Passport; onError: (m
             <Field label="Start date"><Input name="startedOn" type="date" required defaultValue={daysFromToday(0)} /></Field>
             <Field label="Estimated cost (₹)"><Input name="cost" type="number" min={0} required inputMode="numeric" /></Field>
           </div>
-          <Field label="Contractor"><Input name="contractor" defaultValue={passport.asset.contractor} /></Field>
+          <Field label="Contractor"><Input name="contractor" defaultValue={passport.asset.contractor ?? ''} /></Field>
           <Button type="submit">Add repair</Button>
         </form>
       </Panel>

@@ -1,20 +1,22 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.core.schemas import Asset, Saved
+from app.core.auth import current_user
+from app.core.database import Database, get_db
+from app.core.schemas import Saved
 from app.features.asset_passport import service
-from app.features.asset_passport.schemas import NewRepair, OldRecordLink, Passport
+from app.features.asset_passport.schemas import NewRepair, OldRecordLink, Passport, PassportAsset
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(current_user)])
 
 
 @router.get("/assets")
-def get_assets() -> list[Asset]:
-    return service.list_assets()
+def get_assets(db: Database = Depends(get_db)) -> list[PassportAsset]:
+    return service.list_assets(db)
 
 
 @router.get("/assets/{asset_id}")
-def get_passport(asset_id: str) -> Passport:
-    return service.get_passport(asset_id)
+def get_passport(asset_id: str, db: Database = Depends(get_db)) -> Passport:
+    return service.get_passport(db, asset_id)
 
 
 @router.post("/assets/{asset_id}/repairs")
