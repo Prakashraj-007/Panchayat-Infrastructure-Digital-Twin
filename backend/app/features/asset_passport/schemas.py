@@ -1,10 +1,11 @@
 import datetime as dt
 from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field
 
-from app.core.schemas import ApiModel, Asset, Condition
+from app.core.schemas import ApiModel, Asset, AssetType, Condition, WorkKind
 
 
 class PassportAsset(Asset):
@@ -30,15 +31,27 @@ class Work(ApiModel):
     id: str
     asset_id: str
     title: str
-    kind: Literal[
-        "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
-    ]
-    status: Literal["open", "completed"]
+    kind: WorkKind
+    status: Literal["proposed", "approved", "in_progress", "awaiting_check", "completed"]
     started_on: date | None
     completed_on: date | None
     cost: int | None
     contractor: str | None
     scheme: str | None
+    warranty_ends_on: date | None
+    decision_reason: str | None
+
+
+class Photo(ApiModel):
+    id: str
+    inspection_id: str | None
+    work_id: str | None
+    stage: Literal["before", "during", "after"] | None
+    captured_on: date
+    url: str | None  # works for one hour; empty when the file cannot be opened
+    trust_score: int | None
+    trust_reasons: list[str]
+    review_status: Literal["pending", "accepted", "rejected"]
 
 
 class OldRecord(ApiModel):
@@ -54,17 +67,51 @@ class Passport(ApiModel):
     inspections: list[Inspection]
     works: list[Work]
     old_records: list[OldRecord]
+    photos: list[Photo]
 
 
 class NewRepair(ApiModel):
     title: str = Field(min_length=1, max_length=200)
-    kind: Literal[
-        "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
-    ]
+    kind: WorkKind
     started_on: date
     cost: int = Field(ge=0, lt=10_000_000_000)
     contractor: str = Field(max_length=200)
 
 
+class CloseRepair(ApiModel):
+    completed_on: date
+    cost: int = Field(ge=0, lt=10_000_000_000)
+    warranty_ends_on: date | None = None
+
+
+class Reason(ApiModel):
+    reason: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
 class OldRecordLink(ApiModel):
-    record_id: str
+    record_id: UUID
+    linked: bool = True  # false removes the link
+
+
+class RepairRequest(ApiModel):
+    id: str
+    asset_id: str
+    asset_name: str
+    asset_type: AssetType
+    description: str
+    severity: Condition
+    status: Literal["requested", "approved", "rejected"]
+    requested_on: date
+    requested_by: str
+    decided_on: date | None
+    decision_reason: str | None
+    photos: list[Photo]
+
+
+class Approval(ApiModel):
+    title: str = Field(min_length=1, max_length=200)
+    kind: WorkKind
+    starts_on: date
+    cost: int = Field(ge=0, lt=10_000_000_000)
+    contractor: str = Field(max_length=200)
+    reason: str = Field(default="", max_length=1000)

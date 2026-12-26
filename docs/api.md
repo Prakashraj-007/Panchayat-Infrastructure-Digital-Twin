@@ -5,7 +5,7 @@ Every endpoint starts with `/api/<feature>`. Try them at http://127.0.0.1:8000/d
 - **Example** returns one or two sample records.
 - **501** is not implemented and says so.
 - JSON is camelCase, dates are `YYYY-MM-DD`, and costs are in rupees.
-- No endpoint checks who is calling yet.
+- `asset-passport`, `duplicate-alerts` and `/api/auth/me` require sign-in. The other endpoints do not check who is calling yet.
 
 Update this page when you change an endpoint. `GET /api/health` answers `{"status": "ok"}`.
 
@@ -15,6 +15,7 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
 | POST | `/api/auth/login` | Sign in | Real |
+| POST | `/api/auth/renew` | New tokens before the user must sign in again | Real |
 | GET | `/api/auth/me` | The signed-in user | Real |
 
 ## asset-map
@@ -31,8 +32,15 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 | GET | `/api/asset-passport/assets` | Asset list | Real |
 | GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
 | POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
-| POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
-| POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |
+| POST | `/api/asset-passport/repairs/{work_id}/start` | Mark an approved repair as started | Real |
+| POST | `/api/asset-passport/repairs/{work_id}/photos` | Add a before or after photo (form upload) | Real |
+| POST | `/api/asset-passport/repairs/{work_id}/close` | Close a checked repair | Real |
+| POST | `/api/asset-passport/repairs/{work_id}/send-back` | Refuse finished work, with a reason | Real |
+| POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link or unlink an old record | Real |
+| GET | `/api/asset-passport/requests` | Repair requests | Real |
+| GET | `/api/asset-passport/requests/{request_id}/overlaps` | Duplicate and warranty warnings for a request | Real |
+| POST | `/api/asset-passport/requests/{request_id}/approve` | Approve, which creates the work | Real |
+| POST | `/api/asset-passport/requests/{request_id}/reject` | Reject, with a reason | Real |
 
 ## field-update
 
@@ -75,8 +83,10 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/duplicate-alerts/warnings` | Recent warnings | Example |
-| POST | `/api/duplicate-alerts/check` | Check a proposed work | 501 |
+| GET | `/api/duplicate-alerts/assets` | Assets to choose from | Real |
+| GET | `/api/duplicate-alerts/warnings` | Open works that may repeat earlier ones | Real |
+| POST | `/api/duplicate-alerts/check` | Check a proposed work | Real |
+| POST | `/api/duplicate-alerts/works` | Approve the work; needs a reason if there are warnings | Real |
 
 ## warranty-watch
 

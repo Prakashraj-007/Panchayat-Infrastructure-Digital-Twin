@@ -5,6 +5,7 @@ export const paths = {
   map: '/map',
   addAsset: '/map/add',
   assets: '/assets',
+  repairRequests: '/assets/requests',
   asset: (id: string) => `/assets/${encodeURIComponent(id)}`,
   fieldUpdate: '/field-update',
   fieldUpdateForm: (id: string) => `/field-update/${encodeURIComponent(id)}`,

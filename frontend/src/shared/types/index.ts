@@ -6,6 +6,8 @@ import type { RouteObject } from 'react-router'
 export type Role = 'district' | 'block' | 'panchayat' | 'field'
 export type AssetType = 'road' | 'tank' | 'drain' | 'building' | 'pond' | 'streetlight'
 export type Condition = 'good' | 'fair' | 'poor' | 'critical'
+/** The same list as works.work_type in docs/schema.sql. */
+export type WorkKind = 'construction' | 'repair' | 'maintenance' | 'resurfacing' | 'desilting' | 'painting' | 'electrical' | 'other'
 export type LngLat = [lng: number, lat: number]
 
 /** All dates are ISO "YYYY-MM-DD" strings. Costs are in rupees. */
@@ -39,13 +41,25 @@ export interface Work {
   id: string
   assetId: string
   title: string
-  kind: 'construction' | 'repair' | 'maintenance' | 'resurfacing' | 'desilting' | 'painting' | 'electrical' | 'other'
+  kind: WorkKind
   status: 'open' | 'completed'
   startedOn: string
   completedOn: string | null
   cost: number
   contractor: string
   scheme: string
+}
+
+/** An earlier work or warranty that a new work may repeat. */
+export interface Overlap {
+  id: string
+  asset: Pick<Asset, 'id' | 'name' | 'type' | 'lng' | 'lat'> & { condition: Condition | null }
+  existingWork: string
+  workDate: string | null
+  cost: number | null
+  distanceM: number
+  strength: 'Strong match' | 'Possible match'
+  reasons: string[]
 }
 
 export interface MenuItem {

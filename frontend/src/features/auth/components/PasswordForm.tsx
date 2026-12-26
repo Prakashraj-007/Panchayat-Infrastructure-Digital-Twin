@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { Button, Field, Input } from '@/shared/components/ui'
-import { setToken } from '@/shared/session'
+import { setArea, setTokens } from '@/shared/session'
 import type { Role } from '@/shared/types'
-import { signIn } from '../api'
+import { signIn, type Session } from '../api'
+
+function areaName({ role, block, panchayat }: Session['user']): string {
+  if (role === 'district') return 'Kanniyakumari district'
+  return role === 'block' ? `${block} block` : `${panchayat} panchayat`
+}
 
 export function PasswordForm({ onSignedIn }: { onSignedIn: (role: Role) => void }) {
   const [email, setEmail] = useState('')
@@ -19,7 +24,8 @@ export function PasswordForm({ onSignedIn }: { onSignedIn: (role: Role) => void 
         setError('')
         try {
           const session = await signIn(email, password)
-          setToken(session.accessToken)
+          setTokens(session.accessToken, session.refreshToken)
+          setArea(areaName(session.user))
           onSignedIn(session.user.role)
         } catch (cause) {
           setError(cause instanceof Error ? cause.message : 'Sign-in failed.')

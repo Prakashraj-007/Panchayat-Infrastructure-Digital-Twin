@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.auth import CurrentUser, current_user
 from app.features.auth import service
-from app.features.auth.schemas import Credentials, RoleOption, Session
+from app.features.auth.schemas import Credentials, RenewRequest, RoleOption, Session
 
 router = APIRouter()
 
@@ -15,6 +15,11 @@ def get_roles() -> list[RoleOption]:
 @router.post("/login")
 def login(credentials: Credentials) -> Session:
     return service.sign_in(credentials)
+
+
+@router.post("/renew")
+def renew(request: RenewRequest) -> Session:
+    return service.renew(request)
 
 
 @router.get("/me")

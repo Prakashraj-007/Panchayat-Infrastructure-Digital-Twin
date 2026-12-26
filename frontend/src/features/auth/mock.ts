@@ -2,6 +2,7 @@ import type { RoleOption, Session } from './api'
 
 export const session: Session = {
   accessToken: '',
+  refreshToken: '',
   user: { id: 'sample', name: 'Sample user', role: 'panchayat', block: 'Rajakkamangalam', panchayat: 'Rajakkamangalam' },
 }
 

@@ -9,6 +9,9 @@ from pydantic.alias_generators import to_camel
 Role = Literal["district", "block", "panchayat", "field"]
 AssetType = Literal["road", "tank", "drain", "building", "pond", "streetlight"]
 Condition = Literal["good", "fair", "poor", "critical"]
+WorkKind = Literal[
+    "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
+]
 
 
 class ApiModel(BaseModel):

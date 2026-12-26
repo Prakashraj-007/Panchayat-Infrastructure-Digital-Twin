@@ -1,8 +1,8 @@
 import { Camera } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-/** Opens the phone camera or a file chooser. The photo stays in the browser. */
-export function PhotoPicker({ label, onPick }: { label: string; onPick?: () => void }) {
+/** Opens the phone camera or a file chooser. The photo stays in the browser unless `onPick` sends it. */
+export function PhotoPicker({ label, hint = 'The photo stays on this device', onPick }: { label: string; hint?: string; onPick?: (file: File) => void }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
   return (
@@ -13,7 +13,7 @@ export function PhotoPicker({ label, onPick }: { label: string; onPick?: () => v
         <span className="flex flex-col items-center gap-2 p-6">
           <Camera size={28} className="text-brand" aria-hidden />
           <span className="font-semibold">{label}</span>
-          <span className="text-sm text-muted">The photo stays on this device</span>
+          <span className="text-sm text-muted">{hint}</span>
         </span>
       )}
       <input
@@ -25,7 +25,7 @@ export function PhotoPicker({ label, onPick }: { label: string; onPick?: () => v
           const file = e.target.files?.[0]
           if (!file) return
           setUrl(URL.createObjectURL(file))
-          onPick?.()
+          onPick?.(file)
         }}
       />
     </label>

@@ -36,17 +36,19 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | Database design (`docs/schema.sql`) | Written, with access rules and a test script |
 | Sign-in with email and password | Built |
 | Asset list and passport from the database | Built |
-| Add a repair | Built |
+| Repair requests, add, check and close a repair | Built |
+| Duplicate work and warranty check | Built |
 | Everything else that saves data | Not built |
-| Photo upload, AI model, weather forecast | Not connected |
+| Photo upload | Built for repairs; shared helper ready for other features |
+| AI model, weather forecast | Not connected |
 
 ### By feature
 
 | Member | Feature | Works with real data | Still sample or not built |
 | --- | --- | --- | --- |
-| 1 | Login | Sign-in; role and area from the database | Sign-in renewal, area name in the header |
-| 1 | Asset passport | List, passport, add a repair | Close a repair, link an old record |
-| 1 | Duplicate alerts | Nothing | Every check gives the same two warnings |
+| 1 | Login | Sign-in and renewal; role and area from the database | Role picker, in sample mode only |
+| 1 | Asset passport | Everything: repairs, requests, photos, old records | Nothing. Requests need Member 2's form |
+| 1 | Duplicate alerts | Everything | Choosing the place on the map |
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
 | 3 | Asset map | GPS position on the Add asset form | Asset list, saving a new asset |
@@ -91,7 +93,8 @@ Everything above is in `main` on GitHub. **Members 2 to 5:** start a new branch 
 
 **How to connect your feature to the database**
 1. In your `router.py`, add `db: Database = Depends(get_db)` to the endpoint. This also requires sign-in.
-2. In your `service.py`, read with `db.select(...)` or `db.select_all(...)`, and save with `db.insert(...)`.
+2. In your `service.py`, read with `db.select(...)` or `db.select_all(...)`, and save with `db.insert(...)` or `db.update(...)`.
+   For a photo, use `photoForm` in `shared/api/photo.ts` and `save_photo` in `core/photos.py`.
 3. Set `VITE_USE_MOCK=false` in `frontend/.env.local` and test.
 4. `asset_passport` is the working example to copy.
 
@@ -178,9 +181,9 @@ A block officer can approve when the panchayat officer is unavailable.
 - [x] Accounts without a role are refused.
 
 **To do**
-- [ ] Renew the sign-in before it expires (one hour by default).
-- [ ] Show the user's real area in the header.
-- [ ] Help each member add the sign-in check to their routes. Only `/api/auth/me` and Asset passport have it now.
+- [x] Sign-in is renewed when it ends (one hour by default).
+- [x] The user's real area is in the header.
+- [ ] Help each member add the sign-in check to their routes. Only `/api/auth/me`, Asset passport and Duplicate alerts have it now.
 
 **Done when**
 - Wrong passwords are rejected and public sign-up is off.
@@ -200,18 +203,17 @@ A block officer can approve when the panchayat officer is unavailable.
 
 **Data:** `assets`, `inspections`, `photos`, `works`, `old_records`, `repair_requests` (**New**).
 
-**API:** `GET /api/asset-passport/assets`, `GET /api/asset-passport/assets/{id}`, `POST /api/asset-passport/assets/{id}/repairs`, `POST /api/asset-passport/repairs/{work_id}/close`, `POST /api/asset-passport/assets/{id}/old-records`, `GET /api/asset-passport/requests` (planned), `POST /api/asset-passport/requests/{id}/decision` (planned)
+**API:** `GET /api/asset-passport/assets`, `GET /api/asset-passport/assets/{id}`, `POST /api/asset-passport/assets/{id}/repairs`, `POST /api/asset-passport/repairs/{work_id}/close`, `POST /api/asset-passport/assets/{id}/old-records`, `GET /api/asset-passport/requests`, `POST /api/asset-passport/requests/{id}/approve`, `POST /api/asset-passport/requests/{id}/reject`. The full list is in `docs/api.md`.
 
 **Done**
 - [x] Asset list and passport from the database.
 - [x] Officers can add a repair.
 
 **To do**
-- [ ] Close a repair.
-- [ ] Link and unlink old records.
-- [ ] Show photos in the passport.
-- [ ] Show the inspector's name. Other people now appear as "Another staff member".
-- [ ] **New:** repair request list with approve and reject.
+- [x] Start, check, close or send back a repair.
+- [x] Link and unlink old records.
+- [x] Photos and the inspector's name in the passport.
+- [x] **New:** repair request list with approve and reject.
 
 **Done when**
 - History is shown newest first and total spend is correct.
@@ -236,9 +238,10 @@ A block officer can approve when the panchayat officer is unavailable.
 **API:** `GET /api/duplicate-alerts/warnings`, `POST /api/duplicate-alerts/check`
 
 **To do**
-- [ ] Ask for the asset or map position and the work type. The form does not send them now.
-- [ ] Do the real check in the database.
-- [ ] Save the officer's reason.
+- [x] Ask for the asset and the work type.
+- [x] Do the real check in the database.
+- [x] Save the officer's reason.
+- [ ] Choose the place on the map.
 
 **Done when**
 - A repeated repair raises a warning showing the earlier date and cost.
@@ -251,10 +254,11 @@ A block officer can approve when the panchayat officer is unavailable.
 - [x] Shared helpers to read and add rows as the signed-in user, ready in `main`.
 
 **To do**
-- [ ] Add a helper to **change** rows. The helpers can only read and add now.
-- [ ] Add a helper to upload and open photos. Members 1, 2 and 4 need it.
+- [x] Helper to **change** rows: `db.update(...)`.
+- [x] Helpers to upload and open photos: `save_photo` in `core/photos.py` and `db.file_links(...)`.
 - [ ] Add a safe way to run daily jobs. Members 2 and 5 need it.
 - [x] Database changes for the new workflow, with tests.
+- [x] Database functions for the duplicate check, approving requests and staff names. An older database needs `docs/schema_update_2.sql`, run once.
 - [ ] Later: the `notices` table.
 
 #### Database changes needed
@@ -637,7 +641,7 @@ Example: 75, 80, 40 and 60 give 30 + 20 + 8 + 9 = **67**.
 | **4. Extras** | Old record linking | Offline sync | CSV upload; 3D from the database | Connect the AI model | Forecast; notice tracking |
 
 **Who waits for whom**
-- Everyone can read and add rows now. Changing rows and uploading photos need Member 1's stage 1.
+- Everyone can read, add and change rows, and upload photos, now.
 - Member 4's real scores need Member 2's photo upload.
 - Member 5's tasks appear on Member 2's task list.
 - Member 3's dashboard needs data from everyone, so finish it last in stage 3.

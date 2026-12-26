@@ -9,6 +9,7 @@ export interface RoleOption {
 
 export interface Session {
   accessToken: string
+  refreshToken: string
   user: { id: string; name: string; role: Role; block: string | null; panchayat: string | null }
 }
 

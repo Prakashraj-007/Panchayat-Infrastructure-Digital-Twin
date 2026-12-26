@@ -19,6 +19,7 @@ Login screen with a role switcher.
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
 | POST | `/api/auth/login` | Sign in | Real |
+| POST | `/api/auth/renew` | New tokens before the user must sign in again | Real |
 | GET | `/api/auth/me` | The signed-in user | Real |
 
 ## Done means

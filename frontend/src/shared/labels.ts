@@ -1,5 +1,5 @@
 import { Building2, Droplets, Lightbulb, Route, Waves, Waypoints, type LucideIcon } from 'lucide-react'
-import type { AssetType, Condition, Role } from './types'
+import type { AssetType, Condition, Role, WorkKind } from './types'
 
 export const conditions: Condition[] = ['good', 'fair', 'poor', 'critical']
 export const conditionLabel: Record<Condition, string> = { good: 'Good', fair: 'Fair', poor: 'Poor', critical: 'Critical' }
@@ -29,6 +29,9 @@ export const assetTypeIcon: Record<AssetType, LucideIcon> = {
   streetlight: Lightbulb,
 }
 
+export const workKinds: WorkKind[] = ['construction', 'repair', 'maintenance', 'resurfacing', 'desilting', 'painting', 'electrical', 'other']
+export const workKindLabel = (kind: WorkKind) => kind[0].toUpperCase() + kind.slice(1)
+
 export const roles: Role[] = ['district', 'block', 'panchayat', 'field']
 export const roleLabel: Record<Role, string> = {
   district: 'District officer',
@@ -36,7 +39,7 @@ export const roleLabel: Record<Role, string> = {
   panchayat: 'Panchayat',
   field: 'Field staff',
 }
-/** Sample area each role sees. Later this comes from the signed-in user's profile. */
+/** Sample area each role sees. With real sign-in, `getArea()` in session.ts has the user's own area. */
 export const roleArea: Record<Role, string> = {
   district: 'Kanniyakumari district',
   block: 'Rajakkamangalam block',

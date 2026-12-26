@@ -33,17 +33,27 @@ class CurrentUser(ApiModel):
     panchayat: str | None
 
 
-def supabase_request(path: str, token: str | None = None, body: dict | None = None):
-    """Call Supabase with the public key. With a user token, Row Level Security applies to that user."""
+def supabase_request(
+    path: str,
+    token: str | None = None,
+    body: dict | bytes | None = None,
+    method: str | None = None,
+    headers: dict[str, str] | None = None,
+):
+    """Call Supabase with the public key. With a user token, Row Level Security applies to that user.
+
+    A `bytes` body is sent as it is, for files. Without `method`, a body means POST.
+    """
     if not settings.supabase_url or not settings.supabase_anon_key:
         raise HTTPException(503, "Sign-in is not set up. Fill in SUPABASE_URL and SUPABASE_ANON_KEY in backend/.env.")
-    headers = {"apikey": settings.supabase_anon_key, "Content-Type": "application/json"}
+    headers = {"apikey": settings.supabase_anon_key, "Content-Type": "application/json", **(headers or {})}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(
         settings.supabase_url.rstrip("/") + path,
-        data=None if body is None else json.dumps(body).encode(),
+        data=body if body is None or isinstance(body, bytes) else json.dumps(body).encode(),
         headers=headers,
+        method=method,
     )
     try:
         with urlopen(request, timeout=15) as response:
@@ -52,6 +62,10 @@ def supabase_request(path: str, token: str | None = None, body: dict | None = No
     except HTTPError as error:
         if error.code == 429:
             raise HTTPException(429, "Too many attempts. Wait a minute and try again.") from error
+        if path.startswith("/rest/") and error.code == 404:
+            raise HTTPException(503, "The database needs an update. Run the newest docs/schema_update file.") from error
+        if path.startswith("/storage/") and error.code != 401 and error.code < 500:
+            raise HTTPException(400, "The photo storage did not accept this file.") from error
         if path.startswith("/rest/") and error.code in (400, 403, 409):
             raise HTTPException(400, "The database did not accept this. Check what you entered.") from error
         if error.code in (400, 401, 403):
@@ -83,6 +97,12 @@ def load_user(token: str) -> CurrentUser:
         block=panchayat.get("block") or profile["block"],
         panchayat=panchayat.get("name"),
     )
+
+
+def officers_only(user: CurrentUser, what: str) -> None:
+    """A clear message for field staff. The database rules refuse them as well."""
+    if user.role == "field":
+        raise HTTPException(403, f"Only officers can {what}.")
 
 
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> CurrentUser:

@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { AssetTypeTag, Input, Loaded, Page } from '@/shared/components/ui'
+import { AssetTypeTag, ButtonLink, Input, Loaded, Page } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
 import { getAssets } from '../api'
@@ -11,7 +11,7 @@ export function AssetListPage() {
   const result = useApi('assets', getAssets)
   const [search, setSearch] = useState('')
   return (
-    <Page title="Assets" intro="Open an asset to see its passport: details, history, old records and repairs.">
+    <Page title="Assets" intro="Open an asset to see its passport: details, history, old records and repairs." actions={<ButtonLink variant="secondary" to={paths.repairRequests}>Repair requests</ButtonLink>}>
       <Input type="search" aria-label="Search assets" placeholder="Search by name, ID or panchayat" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" />
       <Loaded result={result}>
         {(assets) => {

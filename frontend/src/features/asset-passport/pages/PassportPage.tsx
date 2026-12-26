@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { AssetTypeTag, ButtonLink, ErrorMessage, Loaded, Page } from '@/shared/components/ui'
+import { AssetTypeTag, ButtonLink, Loaded, Page } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
 import { getPassport } from '../api'
@@ -21,10 +21,10 @@ const tabs = [
 export function PassportPage() {
   const { id = '' } = useParams()
   const [search, setSearch] = useSearchParams()
-  const [error, setError] = useState('')
   const tab = search.get('tab') ?? 'details'
   // Counts saves, so the passport is loaded again after one.
   const [version, setVersion] = useState(0)
+  const saved = () => setVersion((v) => v + 1)
   const result = useApi(`${id}:${version}`, () => getPassport(id))
 
   return (
@@ -35,11 +35,10 @@ export function PassportPage() {
           intro={<span className="flex flex-wrap items-center gap-3"><AssetTypeTag type={passport.asset.type} /><Condition value={passport.asset.condition} /><span className="text-sm">{passport.asset.id}</span></span>}
           actions={<ButtonLink variant="secondary" to={paths.assets}>All assets</ButtonLink>}
         >
-          <Tabs tabs={tabs} active={tab} onChange={(t) => { setError(''); setSearch({ tab: t }, { replace: true }) }} />
-          {error && <ErrorMessage message={error} />}
+          <Tabs tabs={tabs} active={tab} onChange={(t) => setSearch({ tab: t }, { replace: true })} />
           {tab === 'history' && <History passport={passport} />}
-          {tab === 'old-records' && <OldRecords passport={passport} onError={setError} />}
-          {tab === 'repairs' && <Repairs passport={passport} onError={setError} onSaved={() => { setError(''); setVersion((v) => v + 1) }} />}
+          {tab === 'old-records' && <OldRecords passport={passport} onSaved={saved} />}
+          {tab === 'repairs' && <Repairs passport={passport} onSaved={saved} />}
           {!['history', 'old-records', 'repairs'].includes(tab) && <Details asset={passport.asset} />}
         </Page>
       )}

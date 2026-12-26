@@ -675,6 +675,74 @@ set local role authenticated;
 insert into photos (asset_id, work_id, stage, path, captured_at, file_hash) values ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000003', 'after', '20000000-0000-0000-0000-000000000001/w4.jpg', now(), 'hw4');
 do $$ begin assert ((select status from works where id = '80000000-0000-0000-0000-000000000003') = 'completed'), 'a late photo must not reopen the work'; end $$;
 
+-- === duplicate check, approving a request, staff names ===
+reset role;
+set local role anon;
+do $$ begin
+  perform * from public.staff_names();
+  raise exception 'NOT BLOCKED: anon read staff names';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+-- A road in P2 with two segments, and a drain 5 m from the road. All far from the other test assets.
+insert into assets (id, code, type, name, panchayat_id, parent_id, geometry, warranty_end) values
+  ('20000000-0000-0000-0000-0000000000a0', 'T-R', 'road', 'Long road', '10000000-0000-0000-0000-000000000002', null, st_geomfromtext('LINESTRING(77.45 8.2, 77.454 8.2)', 4326), null),
+  ('20000000-0000-0000-0000-0000000000a1', 'T-R1', 'road', 'Segment 1', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', st_geomfromtext('LINESTRING(77.45 8.2, 77.452 8.2)', 4326), null),
+  ('20000000-0000-0000-0000-0000000000a2', 'T-R2', 'road', 'Segment 2', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-0000000000a0', st_geomfromtext('LINESTRING(77.452 8.2, 77.454 8.2)', 4326), null),
+  ('20000000-0000-0000-0000-0000000000a3', 'T-D', 'drain', 'Side drain', '10000000-0000-0000-0000-000000000002', null, st_geomfromtext('LINESTRING(77.45 8.200045, 77.452 8.200045)', 4326), current_date + 10);
+insert into works (id, asset_id, title, work_type, status, start_date, end_date, warranty_end) values
+  ('80000000-0000-0000-0000-0000000000a1', '20000000-0000-0000-0000-0000000000a1', 'Recent repair', 'repair', 'completed', current_date - 110, current_date - 100, null),
+  ('80000000-0000-0000-0000-0000000000a2', '20000000-0000-0000-0000-0000000000a1', 'Old painting', 'painting', 'completed', current_date - 1010, current_date - 1000, null),
+  ('80000000-0000-0000-0000-0000000000a3', '20000000-0000-0000-0000-0000000000a1', 'Old but under warranty', 'resurfacing', 'completed', current_date - 1010, current_date - 1000, current_date + 30),
+  ('80000000-0000-0000-0000-0000000000a4', '20000000-0000-0000-0000-0000000000a1', 'Cancelled', 'repair', 'cancelled', current_date, null, null);
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true);
+set local role authenticated;
+do $$ begin assert ((select array_agg(title order by title) from work_overlaps('20000000-0000-0000-0000-0000000000a1', 'painting')) = array['Old but under warranty','Recent repair']), 'same asset: recent work of any type and active warranty'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a0', 'repair') where work_id = '80000000-0000-0000-0000-0000000000a1' and same_asset) = 1), 'a road finds work on its segment'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a2', 'repair')) = 0), 'the next segment is not a duplicate'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a3', 'repair') where work_id = '80000000-0000-0000-0000-0000000000a1' and not same_asset and distance_m between 1 and 10) = 1), 'same type within 10 m'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a3', 'desilting') where work_id is not null) = 0), 'a different type nearby is not flagged'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a3', 'desilting') where work_id is null) = 1), 'an asset warranty is flagged'; end $$;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a1', 'repair', current_date + 900)) = 0), 'too long after the last work'; end $$;
+insert into works (id, asset_id, title, work_type, status) values ('80000000-0000-0000-0000-0000000000a5', '20000000-0000-0000-0000-0000000000a1', 'Open one', 'repair', 'approved'), ('80000000-0000-0000-0000-0000000000a6', '20000000-0000-0000-0000-0000000000a1', 'Open two', 'repair', 'approved');
+do $$ begin assert ((select count(*) from open_work_overlaps() where for_title like 'Open%' and title like 'Open%') = 1), 'a pair of open works is listed once'; end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1"}', true);
+set local role authenticated;
+do $$ begin assert ((select count(*) from work_overlaps('20000000-0000-0000-0000-0000000000a1', 'repair')) = 0), 'other area sees no overlaps'; end $$;
+do $$ begin assert ((select count(*) from staff_names() where id = '00000000-0000-0000-0000-0000000000f1') = 0), 'other area sees no names'; end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true);
+set local role authenticated;
+insert into repair_requests (id, asset_id, inspection_id, description, severity) values ('90000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000005', 'Pothole', 'poor');
+do $$ begin
+  perform approve_request('90000000-0000-0000-0000-000000000003', 'x', 'repair', null, 1, current_date);
+  raise exception 'NOT BLOCKED: field approved a request' using errcode = 'triggered_action_exception';
+exception when raise_exception or insufficient_privilege then null;
+end $$;
+reset role;
+do $$ begin assert ((select status from repair_requests where id = '90000000-0000-0000-0000-000000000003') = 'requested'), 'the request must still wait'; end $$;
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001"}', true);
+set local role authenticated;
+do $$ begin assert ((select name from staff_names('20000000-0000-0000-0000-000000000001') where id = '00000000-0000-0000-0000-0000000000f1') = 'Field'), 'officer sees the staff name'; end $$;
+do $$ begin
+  perform approve_request('90000000-0000-0000-0000-000000000003', 'x', 'nonsense', null, 1, current_date);
+  raise exception 'NOT BLOCKED: wrong work type';
+exception when check_violation then null;
+end $$;
+do $$ declare w uuid; begin
+  w := approve_request('90000000-0000-0000-0000-000000000003', 'Fix pothole', 'repair', 'C', 5000, current_date, 'Different spot');
+  assert (select status = 'approved' and decision_reason = 'Different spot' from works where id = w), 'approval makes the work';
+  assert (select status = 'approved' and work_id = w from repair_requests where id = '90000000-0000-0000-0000-000000000003'), 'approval closes the request';
+end $$;
+do $$ begin
+  perform approve_request('90000000-0000-0000-0000-000000000003', 'again', 'repair', null, 1, current_date);
+  raise exception 'NOT BLOCKED: approved twice' using errcode = 'triggered_action_exception';
+exception when raise_exception then null;
+end $$;
+
 reset role;
 do $$ begin assert ((select not prosecdef from pg_proc where oid = 'public.nearby_assets(double precision, double precision, integer)'::regprocedure)), 'nearby_assets must be security invoker'; end $$;
 

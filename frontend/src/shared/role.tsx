@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { roles } from './labels'
-import { getToken, setToken } from './session'
+import { clearSession, getToken } from './session'
 import type { Asset, Role } from './types'
 
 interface RoleState {
@@ -25,7 +25,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     if (next) localStorage.setItem(KEY, next)
     else {
       localStorage.removeItem(KEY)
-      setToken(null)
+      clearSession()
     }
     set(next)
   }

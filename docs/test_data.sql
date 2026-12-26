@@ -47,6 +47,13 @@ begin
   end if;
 end $$;
 
+-- One repair request to try, on the road. Added once.
+insert into repair_requests (asset_id, inspection_id, description, severity, requested_by)
+select a.id, i.id, 'Deep pothole near the school gate', 'poor', i.inspected_by
+from assets a
+join lateral (select id, inspected_by from inspections where asset_id = a.id order by captured_at desc limit 1) i on true
+where a.code = 'KK-RJ-RD-01' and not exists (select 1 from repair_requests r where r.asset_id = a.id);
+
 -- How many assets each user should see in the app
 select p.name, p.role, p.district_wide, count(a.id) as should_see
 from profiles p

@@ -19,13 +19,12 @@ Login screen. With `VITE_USE_MOCK=true` it is a role picker; with `false` it ask
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
 | POST | `/api/auth/login` | Sign in | Real |
+| POST | `/api/auth/renew` | New tokens before the user must sign in again | Real |
 | GET | `/api/auth/me` | The signed-in user | Real |
 
 ## Not done yet
 
-- Only `/api/auth/me` requires sign-in. Other routers must add `Depends(current_user)`.
-- The token is not renewed. When it expires (one hour by default), the user must sign out and in again.
-- The area shown in the header is still the sample text in `shared/labels.ts`.
+- Only asset-passport, duplicate-alerts and `/api/auth/me` require sign-in. Other routers must add `Depends(current_user)`.
 
 ## Done means
 

@@ -91,6 +91,16 @@ export function ErrorMessage({ message }: { message: string }) {
   )
 }
 
+/** For an action that failed. ErrorMessage is for data that could not be loaded. */
+export function ActionError({ message }: { message: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-md border border-critical/40 bg-white p-3">
+      <TriangleAlert size={18} className="mt-0.5 shrink-0 text-critical" aria-hidden /> {message}
+    </p>
+  )
+}
+
 /** Shows loading and error states, then the content once data has arrived. */
 export function Loaded<T>({ result, children }: { result: { data?: T; error?: string }; children: (data: T) => ReactNode }) {
   if (result.error) return <ErrorMessage message={result.error} />

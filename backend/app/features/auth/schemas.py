@@ -14,6 +14,11 @@ class Credentials(ApiModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class RenewRequest(ApiModel):
+    refresh_token: str = Field(min_length=1, max_length=4096)
+
+
 class Session(ApiModel):
     access_token: str
+    refresh_token: str
     user: CurrentUser

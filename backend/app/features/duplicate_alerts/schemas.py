@@ -1,22 +1,31 @@
 from datetime import date
-from typing import Literal
 
-from app.core.schemas import ApiModel, Asset, AssetType
+from pydantic import Field
+
+from app.core.overlaps import Overlap
+from app.core.schemas import ApiModel, AssetType, WorkKind
+
+
+class AssetChoice(ApiModel):
+    id: str
+    name: str
+    type: AssetType
 
 
 class ProposedWork(ApiModel):
-    title: str
-    asset_type: AssetType
-    panchayat: str
+    asset_id: str
+    title: str = Field(min_length=1, max_length=200)
+    kind: WorkKind
     starts_on: date
-    cost: int
+    cost: int = Field(ge=0, lt=10_000_000_000)
+    reason: str = Field(default="", max_length=1000)  # needed only when the check finds something
 
 
-class OverlapWarning(ApiModel):
+class OpenWorkWarning(ApiModel):
+    """An open work and the earlier work it may repeat."""
+
     id: str
-    asset: Asset
-    existing_work: str
-    work_date: date
-    distance_m: int
-    strength: Literal["Strong match", "Possible match"]
-    reasons: list[str]
+    work_title: str
+    work_asset_id: str
+    reason: str | None
+    overlap: Overlap

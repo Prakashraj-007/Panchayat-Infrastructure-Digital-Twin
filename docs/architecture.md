@@ -26,7 +26,7 @@ page -> feature/api.ts -> shared/api/client.ts -> mock.ts         VITE_USE_MOCK=
                                                -> FastAPI router  VITE_USE_MOCK=false
 ```
 
-The setting applies to the whole app. The backend currently returns one or two example records, and answers `501` to anything that would save.
+The setting applies to the whole app. Features that are not connected to the database return one or two example records, and answer `501` to anything that would save.
 
 ## Add a feature
 

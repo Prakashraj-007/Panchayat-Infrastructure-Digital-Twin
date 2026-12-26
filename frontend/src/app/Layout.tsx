@@ -6,6 +6,7 @@ import { roleArea, roleLabel } from '@/shared/labels'
 import { paths } from '@/shared/paths'
 import { useFeatures } from '@/shared/registry'
 import { useRole } from '@/shared/role'
+import { getArea } from '@/shared/session'
 import type { MenuItem } from '@/shared/types'
 
 const groups: MenuItem['group'][] = ['Overview', 'Field work', 'Monitoring', 'Planning']
@@ -57,7 +58,7 @@ export function Layout() {
         <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-4 md:px-8">
           <p className="min-w-0 flex-1 truncate text-sm">
             <span className="font-semibold">{roleLabel[role]}</span>
-            <span className="text-muted max-sm:hidden"> · {roleArea[role]}</span>
+            <span className="text-muted max-sm:hidden"> · {getArea() ?? roleArea[role]}</span>
           </p>
           <SampleTag />
           <button type="button" onClick={() => setRole(null)} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand hover:underline">
