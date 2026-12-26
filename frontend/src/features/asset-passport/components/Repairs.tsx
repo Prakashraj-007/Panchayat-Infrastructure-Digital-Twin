@@ -1,8 +1,11 @@
 import type { FormEvent } from 'react'
 import { useNotSaved } from '@/shared/components/Toast'
-import { Button, Field, Input, Panel } from '@/shared/components/ui'
+import { Button, Field, Input, Panel, Select } from '@/shared/components/ui'
 import { daysFromToday, formatDate, formatRupees } from '@/shared/format'
-import { addRepair, closeRepair, type Passport } from '../api'
+import { addRepair, closeRepair, type NewRepair, type Passport } from '../api'
+
+/** The same list as works.work_type in docs/schema.sql. */
+const workTypes: NewRepair['kind'][] = ['construction', 'repair', 'maintenance', 'resurfacing', 'desilting', 'painting', 'electrical', 'other']
 
 export function Repairs({ passport, onError }: { passport: Passport; onError: (message: string) => void }) {
   const notSaved = useNotSaved()
@@ -14,6 +17,7 @@ export function Repairs({ passport, onError }: { passport: Passport; onError: (m
     const form = new FormData(e.currentTarget)
     addRepair(passport.asset.id, {
       title: String(form.get('title')),
+      kind: form.get('kind') as NewRepair['kind'],
       startedOn: String(form.get('startedOn')),
       cost: Number(form.get('cost')),
       contractor: String(form.get('contractor')),
@@ -39,6 +43,12 @@ export function Repairs({ passport, onError }: { passport: Passport; onError: (m
       <Panel title="Add repair">
         <form onSubmit={submit} className="space-y-4">
           <Field label="Work needed"><Input name="title" required placeholder="Example: Replace damaged valve" /></Field>
+          <Field label="Work type">
+            <Select name="kind" required defaultValue="">
+              <option value="" disabled>Choose a type</option>
+              {workTypes.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}
+            </Select>
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Start date"><Input name="startedOn" type="date" required defaultValue={daysFromToday(0)} /></Field>
             <Field label="Estimated cost (₹)"><Input name="cost" type="number" min={0} required inputMode="numeric" /></Field>

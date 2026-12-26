@@ -3,7 +3,7 @@ import { daysFromToday, daysUntil, formatDate } from '@/shared/format'
 import type { NoticeDraft, Warranty } from './api'
 
 export const warranties: Warranty[] = assets
-  .flatMap((a) => (a.warrantyEndsOn && daysUntil(a.warrantyEndsOn) <= 90 ? [{ ...a, endsOn: a.warrantyEndsOn }] : []))
+  .flatMap((a) => (a.warrantyEndsOn && daysUntil(a.warrantyEndsOn) <= 60 ? [{ ...a, endsOn: a.warrantyEndsOn }] : []))
   .sort((a, b) => a.endsOn.localeCompare(b.endsOn))
   .map((a) => ({
     assetId: a.id, assetName: a.name, panchayat: a.panchayat, contractor: a.contractor, condition: a.condition, endsOn: a.endsOn,

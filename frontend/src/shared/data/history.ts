@@ -31,19 +31,19 @@ const construction: Work[] = assets.map((a) => ({
   startedOn: a.builtOn, completedOn: a.builtOn, cost: a.cost, contractor: a.contractor, scheme: 'Sample scheme',
 }))
 
-type RepairRow = [assetId: string, title: string, kind: 'repair' | 'maintenance', startDaysAgo: number, endDaysAgo: number | null, cost: number]
+type RepairRow = [assetId: string, title: string, kind: Exclude<Work['kind'], 'construction'>, startDaysAgo: number, endDaysAgo: number | null, cost: number]
 const repairRows: RepairRow[] = [
   ['KK-RJ-RD-01', 'Pothole patching, chainage 0.4 to 0.9 km', 'repair', 310, 302, 185000],
   ['KK-RJ-RD-01', 'Edge repair near culvert', 'repair', 20, null, 140000],
   ['KK-RJ-OT-01', 'Tank cleaning and valve replacement', 'maintenance', 150, 148, 42000],
-  ['KK-RJ-SL-01', 'Driver replacement', 'repair', 5, null, 6500],
+  ['KK-RJ-SL-01', 'Driver replacement', 'electrical', 5, null, 6500],
   ['KK-RJ-PD-01', 'Bund strengthening', 'repair', 95, 80, 210000],
   ['KK-DH-RD-01', 'Emergency pothole filling', 'repair', 60, 57, 96000],
-  ['KK-DH-DR-01', 'Desilting before monsoon', 'maintenance', 200, 196, 38000],
-  ['KK-DH-BL-01', 'Painting', 'maintenance', 120, 110, 54000],
+  ['KK-DH-DR-01', 'Desilting before monsoon', 'desilting', 200, 196, 38000],
+  ['KK-DH-BL-01', 'Painting', 'painting', 120, 110, 54000],
   ['KK-TH-OT-01', 'Column crack repair', 'repair', 8, null, 380000],
   ['KK-TH-RD-01', 'Joint sealing', 'maintenance', 45, 41, 72000],
-  ['KK-CH-PD-01', 'Desilting', 'maintenance', 160, 140, 260000],
+  ['KK-CH-PD-01', 'Desilting', 'desilting', 160, 140, 260000],
   ['KK-CH-DR-01', 'Side wall repair', 'repair', 25, 18, 88000],
   ['KK-VT-DR-01', 'Collapsed section repair', 'repair', 3, null, 175000],
   ['KK-VL-BL-01', 'Roof leak repair', 'repair', 75, 66, 132000],

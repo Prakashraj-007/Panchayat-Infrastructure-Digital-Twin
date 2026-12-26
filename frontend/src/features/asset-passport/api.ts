@@ -19,6 +19,7 @@ export interface Passport {
 
 export interface NewRepair {
   title: string
+  kind: Work['kind']
   startedOn: string
   cost: number
   contractor: string

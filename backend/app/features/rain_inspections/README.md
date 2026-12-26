@@ -10,7 +10,7 @@
 
 ## Data needed
 
-- `assets`, `inspections`
+- `assets`, `flood_events`, `tasks`, `inspections`
 - Open-Meteo forecast
 - An agreed rainfall limit
 

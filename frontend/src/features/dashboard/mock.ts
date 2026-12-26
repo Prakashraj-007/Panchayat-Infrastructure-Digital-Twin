@@ -26,7 +26,7 @@ function monthName(monthsAgo: number) {
 
 export function summary(role: Role): DashboardSummary {
   const mine = assets.filter((a) => inRoleArea(role, a))
-  const ending = mine.filter((a) => a.warrantyEndsOn && daysUntil(a.warrantyEndsOn) >= 0 && daysUntil(a.warrantyEndsOn) <= 90)
+  const ending = mine.filter((a) => a.warrantyEndsOn && daysUntil(a.warrantyEndsOn) >= 0 && daysUntil(a.warrantyEndsOn) <= 60)
   const alerts: Alert[] = [
     ...mine.filter((a) => a.condition === 'critical').map((a) => ({ id: `c-${a.id}`, title: `${a.name} is critical`, detail: `Inspected ${formatDate(a.lastInspectedOn)}`, path: paths.asset(a.id) })),
     ...ending

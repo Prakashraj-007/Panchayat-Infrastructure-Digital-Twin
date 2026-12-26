@@ -8,12 +8,12 @@ Evidence score with reasons, a review queue and a before/after view.
 
 - Scores and reasons are fixed.
 - The before and after pictures are drawings.
-- "Accept evidence" and "Ask for more" are not saved.
+- "Accept evidence" and "Reject evidence" are not saved.
 
 ## Data needed
 
-- `works`, `photos`, `evidence_scores`
-- Agreed scoring rules and points
+- `works`, `photos` (score, reasons, review status and reason)
+- Scoring rules as in `docs/FEATURES.md`
 
 ## API endpoints
 
@@ -28,5 +28,6 @@ Evidence score with reasons, a review queue and a before/after view.
 - The score is worked out from real photos, dates, positions and checklists.
 - Every point lost has a reason that staff can understand and fix.
 - The decision is saved with the reviewer's name and time.
-- A person makes the decision. The score never accepts or rejects on its own.
+- A score of 70 or more is accepted automatically. Lower scores wait for an officer, who gives a reason.
+- Nobody can review a photo they uploaded.
 - `VITE_USE_MOCK=false` works for every screen in this feature.

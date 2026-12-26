@@ -10,7 +10,7 @@ export function WarrantyPage() {
   const [error, setError] = useState('')
   const inspect = (id: string) => scheduleInspection(id).then(() => notSaved('No inspection was planned.'), (e: Error) => setError(e.message))
   return (
-    <Page title="Warranty watch" intro="Warranties that ended recently or end within 90 days. Inspect before the date passes, so defects can still be claimed.">
+    <Page title="Warranty watch" intro="Warranties that ended recently or end within 60 days. Inspect before the date passes, so defects can still be claimed.">
       {error && <ErrorMessage message={error} />}
       <Loaded result={useApi('warranties', getWarranties)}>
         {(list) => (

@@ -1,6 +1,8 @@
 from datetime import date
 from typing import Literal
 
+from pydantic import Field
+
 from app.core.schemas import ApiModel
 
 
@@ -22,4 +24,5 @@ class EvidenceItem(ApiModel):
 
 
 class Review(ApiModel):
-    decision: Literal["accept", "ask-for-more"]
+    decision: Literal["accept", "reject"]
+    reason: str = Field(min_length=1)

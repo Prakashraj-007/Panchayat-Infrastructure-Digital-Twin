@@ -17,7 +17,9 @@ class Work(ApiModel):
     id: str
     asset_id: str
     title: str
-    kind: Literal["construction", "repair", "maintenance"]
+    kind: Literal[
+        "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
+    ]
     status: Literal["open", "completed"]
     started_on: date
     completed_on: date | None
@@ -43,6 +45,9 @@ class Passport(ApiModel):
 
 class NewRepair(ApiModel):
     title: str
+    kind: Literal[
+        "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
+    ]
     started_on: date
     cost: int
     contractor: str
