@@ -1,4 +1,20 @@
-from app.features.auth.schemas import RoleOption
+from fastapi import HTTPException
+
+from app.core.auth import load_user, supabase_request
+from app.features.auth.schemas import Credentials, RoleOption, Session
+
+
+def sign_in(credentials: Credentials) -> Session:
+    try:
+        token = supabase_request(
+            "/auth/v1/token?grant_type=password",
+            body={"email": credentials.email, "password": credentials.password},
+        )["access_token"]
+    except HTTPException as error:
+        if error.status_code == 401:
+            raise HTTPException(401, "Wrong email or password.") from error
+        raise
+    return Session(access_token=token, user=load_user(token))
 
 
 def list_roles() -> list[RoleOption]:

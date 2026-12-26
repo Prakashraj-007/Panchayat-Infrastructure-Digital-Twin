@@ -61,7 +61,7 @@ export function Layout() {
           </p>
           <SampleTag />
           <button type="button" onClick={() => setRole(null)} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-brand hover:underline">
-            <LogOut size={16} aria-hidden /> Switch role
+            <LogOut size={16} aria-hidden /> {import.meta.env.VITE_USE_MOCK === 'false' ? 'Sign out' : 'Switch role'}
           </button>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">

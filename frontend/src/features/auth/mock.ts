@@ -1,4 +1,9 @@
-import type { RoleOption } from './api'
+import type { RoleOption, Session } from './api'
+
+export const session: Session = {
+  accessToken: '',
+  user: { id: 'sample', name: 'Sample user', role: 'panchayat', block: 'Rajakkamangalam', panchayat: 'Rajakkamangalam' },
+}
 
 export const roleOptions: RoleOption[] = [
   { role: 'district', summary: 'See every block, spending and the repair ranking.' },

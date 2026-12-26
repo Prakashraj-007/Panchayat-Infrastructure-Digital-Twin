@@ -1,8 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.core.errors import not_implemented
+from app.core.auth import CurrentUser, current_user
 from app.features.auth import service
-from app.features.auth.schemas import RoleOption
+from app.features.auth.schemas import Credentials, RoleOption, Session
 
 router = APIRouter()
 
@@ -13,5 +13,10 @@ def get_roles() -> list[RoleOption]:
 
 
 @router.post("/login")
-def login() -> None:
-    not_implemented("sign-in with Supabase Auth")
+def login(credentials: Credentials) -> Session:
+    return service.sign_in(credentials)
+
+
+@router.get("/me")
+def me(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+    return user

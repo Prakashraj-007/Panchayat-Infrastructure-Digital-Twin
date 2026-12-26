@@ -14,7 +14,8 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
-| POST | `/api/auth/login` | Sign in | 501 |
+| POST | `/api/auth/login` | Sign in | Real |
+| GET | `/api/auth/me` | The signed-in user | Real |
 
 ## asset-map
 

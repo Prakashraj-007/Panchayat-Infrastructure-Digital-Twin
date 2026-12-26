@@ -1,3 +1,5 @@
+import { getToken } from '../session'
+
 const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
 const baseUrl = import.meta.env.VITE_API_URL || '/api'
 
@@ -7,9 +9,13 @@ async function fromMock<T>(mock: () => T): Promise<T> {
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(`${baseUrl}${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) {
