@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useNotSaved } from '@/shared/components/Toast'
-import { Button, ButtonLink, ErrorMessage, Loaded, Page, Panel, SampleNote } from '@/shared/components/ui'
+import { Button, ButtonLink, Field, Loaded, Page, Panel, SampleNote, TextArea } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
 import { getEvidence, sendDecision, type Decision } from '../api'
@@ -13,10 +13,17 @@ export function ScorePage() {
   const navigate = useNavigate()
   const notSaved = useNotSaved()
   const [error, setError] = useState('')
-  const decide = (decision: Decision) => sendDecision(id, decision).then(() => {
-    notSaved('Your decision was not recorded.')
-    navigate(paths.evidence)
-  }, (e: Error) => setError(e.message))
+  function decide(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const decision = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') as Decision
+    const reason = String(new FormData(e.currentTarget).get('reason')).trim()
+    if (!reason) return setError('Write a reason for your decision.')
+    setError('')
+    sendDecision(id, decision, reason).then(() => {
+      notSaved('Your decision was not recorded.')
+      navigate(paths.evidence)
+    }, (failure: Error) => setError(failure.message))
+  }
 
   return (
     <Loaded result={useApi(id, () => getEvidence(id))}>
@@ -34,11 +41,14 @@ export function ScorePage() {
                   </li>
                 ))}
               </ul>
-              {error && <ErrorMessage message={error} />}
-              <div className="my-5 flex flex-wrap gap-2">
-                <Button onClick={() => decide('accept')}>Accept evidence</Button>
-                <Button variant="secondary" onClick={() => decide('ask-for-more')}>Ask for more</Button>
-              </div>
+              <form key={item.id} onSubmit={decide} className="my-5 space-y-3">
+                <Field label="Reason for your decision (required)"><TextArea name="reason" required /></Field>
+                {error && <p role="alert" className="text-sm font-semibold text-critical">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" value="accept">Accept evidence</Button>
+                  <Button type="submit" value="reject" variant="secondary">Reject evidence</Button>
+                </div>
+              </form>
               <SampleNote>Points are samples. The scoring rules are not final.</SampleNote>
             </Panel>
           </div>

@@ -12,7 +12,7 @@ Turns a road photo into a draft report that staff confirm or edit.
 
 ## Data needed
 
-- `photos`, `photo_reports`, `assets`
+- `photos`, `ai_results`, `assets`
 - A YOLO model trained on road defects, with a record of its accuracy on local roads
 
 ## API endpoints

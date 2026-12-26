@@ -27,7 +27,7 @@ export function DashboardPage() {
         {({ counts, byType, alerts, expenditure, areas }) => (
           <div className="space-y-6">
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
-              {[['Assets', counts.assets], ['Need repair', counts.needRepair], ['Open works', counts.openWorks], ['Warranties ending in 90 days', counts.warrantiesEnding]].map(([label, value]) => (
+              {[['Assets', counts.assets], ['Need repair', counts.needRepair], ['Open works', counts.openWorks], ['Warranties ending in 60 days', counts.warrantiesEnding]].map(([label, value]) => (
                 <div key={label} className="flex flex-col-reverse justify-end bg-white p-4 md:p-5">
                   <dt className="text-sm text-muted">{label}</dt>
                   <dd className="text-3xl font-bold tracking-tight">{value}</dd>

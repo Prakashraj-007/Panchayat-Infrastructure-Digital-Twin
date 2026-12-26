@@ -19,8 +19,9 @@ export interface EvidenceItem {
   reasons: ScoreReason[]
 }
 
-export type Decision = 'accept' | 'ask-for-more'
+export type Decision = 'accept' | 'reject'
 
 export const getQueue = () => api.get<EvidenceItem[]>('/evidence-score/queue', () => mock.queue)
 export const getEvidence = (id: string) => api.get<EvidenceItem>(`/evidence-score/items/${id}`, () => mock.item(id))
-export const sendDecision = (id: string, decision: Decision) => api.post<{ saved: boolean }>(`/evidence-score/items/${id}/review`, { decision }, () => ({ saved: false }))
+export const sendDecision = (id: string, decision: Decision, reason: string) =>
+  api.post<{ saved: boolean }>(`/evidence-score/items/${id}/review`, { decision, reason }, () => ({ saved: false }))

@@ -10,7 +10,7 @@ Expiring warranties, inspections and a notice draft.
 
 ## Data needed
 
-- `assets.warranty_ends_on`, `contractors`, `inspections`, `notice_drafts`
+- `works.warranty_end`, `tasks`, `inspections`, `photos`. Notice drafts are not saved.
 - Notice wording approved by the department
 
 ## API endpoints
@@ -23,7 +23,7 @@ Expiring warranties, inspections and a notice draft.
 
 ## Done means
 
-- The list shows every warranty that ends within 90 days.
+- The list shows every warranty that ends within 60 days, with no duplicate tasks.
 - A planned inspection reaches the field staff.
 - Drafts use approved wording and facts from the latest inspection.
 - An officer checks and issues each notice. The app never sends one by itself.

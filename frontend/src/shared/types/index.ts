@@ -39,7 +39,7 @@ export interface Work {
   id: string
   assetId: string
   title: string
-  kind: 'construction' | 'repair' | 'maintenance'
+  kind: 'construction' | 'repair' | 'maintenance' | 'resurfacing' | 'desilting' | 'painting' | 'electrical' | 'other'
   status: 'open' | 'completed'
   startedOn: string
   completedOn: string | null

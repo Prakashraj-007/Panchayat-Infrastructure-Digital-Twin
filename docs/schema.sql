@@ -1,174 +1,544 @@
--- DRAFT schema for Supabase (PostgreSQL + PostGIS). Not connected and not yet run.
--- Changes need team agreement. Owner: Member 1.
+-- KKH-25 Panchayat Infrastructure Digital Twin
+-- Run once in the Supabase SQL Editor on a new project.
+create extension if not exists postgis with schema extensions;
+set search_path = public, extensions;
 
-create extension if not exists postgis;
-
-create type user_role as enum ('district', 'block', 'panchayat', 'field');
-create type asset_type as enum ('road', 'tank', 'drain', 'building', 'pond', 'streetlight');
-create type asset_condition as enum ('good', 'fair', 'poor', 'critical');
-create type work_kind as enum ('construction', 'repair', 'maintenance');
-create type work_status as enum ('proposed', 'open', 'completed');
-
-create table blocks (
-  id    bigint generated always as identity primary key,
-  name  text not null unique
-);
+create type user_role as enum ('field','officer','admin');
+create type asset_type as enum ('road','tank','drain','building','pond','streetlight');
+create type condition_level as enum ('good','fair','poor','critical');
 
 create table panchayats (
-  id        bigint generated always as identity primary key,
-  block_id  bigint not null references blocks (id),
-  name      text not null,
-  boundary  geometry(MultiPolygon, 4326),
-  unique (block_id, name)
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  block text not null,
+  boundary geometry(MultiPolygon,4326),  -- optional: used for rain forecasts and position warnings
+  unique (name, block)
 );
 
--- One row per Supabase Auth user.
+-- Whole-district access needs district_wide = true. Empty fields alone give no access.
+-- App role at sign-in (see app_role below):
+--   Field     = field
+--   Panchayat = officer with a panchayat
+--   Block     = officer with a block and no panchayat
+--   District  = officer or admin with district_wide
 create table profiles (
-  user_id       uuid primary key references auth.users (id) on delete cascade,
-  full_name     text not null,
-  role          user_role not null,
-  block_id      bigint references blocks (id),
-  panchayat_id  bigint references panchayats (id),
-  check (role <> 'block' or block_id is not null),
-  check (role not in ('panchayat', 'field') or panchayat_id is not null)
-);
-
-create table contractors (
-  id    bigint generated always as identity primary key,
-  name  text not null
+  id uuid primary key references auth.users(id),
+  name text not null,
+  role user_role not null default 'field',
+  panchayat_id uuid references panchayats(id),
+  block text,
+  district_wide boolean not null default false,
+  check (not district_wide or (role <> 'field' and panchayat_id is null and block is null))
 );
 
 create table assets (
-  id                 text primary key,           -- for example KK-RJ-RD-01
-  name               text not null,
-  type               asset_type not null,
-  condition          asset_condition not null,
-  panchayat_id       bigint not null references panchayats (id),
-  location           geometry(Point, 4326) not null,
-  shape              geometry(Geometry, 4326),   -- line for roads and drains, polygon for ponds
-  built_on           date,
-  last_inspected_on  date,
-  warranty_ends_on   date,
-  contractor_id      bigint references contractors (id),
-  cost               bigint check (cost >= 0),   -- rupees
-  specs              jsonb not null default '{}',
-  created_at         timestamptz not null default now()
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  type asset_type not null,
+  name text not null,
+  panchayat_id uuid not null references panchayats(id),
+  parent_id uuid references assets(id),        -- road segment -> its road
+  owner_department text not null default 'Panchayat',
+  condition condition_level,                   -- empty until inspected
+  geometry geometry(Geometry,4326) not null,   -- point, line or area
+  built_on date,
+  warranty_end date,
+  people_served int check (people_served >= 0),
+  specs jsonb not null default '{}',           -- height, size, direction and other measurements
+  verified boolean not null default false,
+  active boolean not null default true,        -- use instead of delete
+  low_lying boolean not null default false,
+  created_by uuid default auth.uid() references profiles(id),
+  condition_inspection_id uuid,                -- inspection that set the condition
+  created_at timestamptz not null default now(),
+  unique (id, panchayat_id)
 );
-create index assets_location_idx on assets using gist (location);
-create index assets_shape_idx on assets using gist (shape);
-create index assets_panchayat_idx on assets (panchayat_id);
-create index assets_warranty_idx on assets (warranty_ends_on);
-
-create table works (
-  id             bigint generated always as identity primary key,
-  asset_id       text references assets (id),    -- empty while a new asset is only proposed
-  title          text not null,
-  kind           work_kind not null,
-  status         work_status not null,
-  area           geometry(Geometry, 4326),       -- used to find overlaps
-  starts_on      date not null,
-  completed_on   date,
-  cost           bigint check (cost >= 0),
-  contractor_id  bigint references contractors (id),
-  scheme         text,
-  check (completed_on is null or completed_on >= starts_on)
-);
-create index works_asset_idx on works (asset_id);
-create index works_area_idx on works using gist (area);
+create index on assets using gist (geometry);
+create index on assets (panchayat_id);
 
 create table inspections (
-  id            bigint generated always as identity primary key,
-  asset_id      text not null references assets (id),
-  inspector_id  uuid references profiles (user_id),
-  reason        text not null check (reason in ('routine', 'warranty', 'rain')),
-  due_on        date,
-  inspected_at  timestamptz,
-  condition     asset_condition,
-  checklist     jsonb not null default '[]',     -- [{ "item": "...", "done": true }]
-  notes         text,
-  client_id     uuid unique                      -- made on the phone, so a resend is not saved twice
+  id uuid primary key default gen_random_uuid(), -- phone may create it offline
+  asset_id uuid not null references assets(id),
+  condition condition_level not null,
+  checklist jsonb not null default '{}',
+  notes text,
+  inspected_by uuid not null default auth.uid() references profiles(id),
+  captured_at timestamptz not null,
+  future_dated boolean not null default false, -- set by the database
+  created_at timestamptz not null default now(),
+  unique (id, asset_id)
 );
-create index inspections_asset_idx on inspections (asset_id);
+
+create table works (
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid not null references assets(id),
+  title text not null,
+  work_type text not null check (work_type in
+    ('construction','repair','maintenance','resurfacing','desilting','painting','electrical','other')),
+  status text not null default 'proposed'
+    check (status in ('proposed','approved','in_progress','completed','cancelled')),
+  contractor text,
+  cost numeric(12,2) check (cost >= 0),
+  start_date date,
+  end_date date,
+  warranty_end date,
+  decision_reason text,
+  geometry geometry(Geometry,4326),
+  created_at timestamptz not null default now(),
+  unique (id, asset_id)
+);
+
+-- One row per flood seen at an asset
+create table flood_events (
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid not null references assets(id),
+  flooded_on date not null,
+  water_depth_m real check (water_depth_m >= 0),
+  notes text,
+  recorded_by uuid not null default auth.uid() references profiles(id),
+  created_at timestamptz not null default now()
+);
+create index on flood_events (asset_id);
 
 create table photos (
-  id             bigint generated always as identity primary key,
-  asset_id       text references assets (id),
-  work_id        bigint references works (id),
-  inspection_id  bigint references inspections (id),
-  stage          text check (stage in ('before', 'after')),
-  storage_path   text not null,
-  taken_at       timestamptz,
-  location       geometry(Point, 4326)
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid not null references assets(id),
+  inspection_id uuid,
+  work_id uuid,
+  stage text check (stage in ('before','during','after')),
+  path text not null unique,
+  uploaded_by uuid not null default auth.uid() references profiles(id),
+  lat double precision,
+  lng double precision,
+  accuracy_m real,
+  captured_at timestamptz not null,
+  file_hash text not null,
+  trust_score int,
+  trust_reasons text[],
+  review_status text not null default 'pending'
+    check (review_status in ('pending','accepted','rejected')),
+  reviewed_by uuid references profiles(id),
+  review_reason text,
+  created_at timestamptz not null default now(),
+  check (review_status = 'pending' or review_reason is not null),
+  -- the inspection and work must belong to the same asset as the photo
+  foreign key (inspection_id, asset_id) references inspections (id, asset_id),
+  foreign key (work_id, asset_id) references works (id, asset_id),
+  check (path like asset_id::text || '/%')     -- same layout as the storage bucket
+);
+create index on photos (file_hash);
+
+create table ai_results (
+  id uuid primary key default gen_random_uuid(),
+  photo_id uuid not null references photos(id),
+  detections jsonb not null default '[]',
+  suggested condition_level,
+  confirmed condition_level,
+  confirmed_detections jsonb,  -- staff corrections; detections keeps the model's original
+  notes text,
+  created_at timestamptz not null default now()
 );
 
+-- Inspections waiting to be done, raised by warranty watch or heavy rain
+create table tasks (
+  id uuid primary key default gen_random_uuid(),
+  asset_id uuid not null references assets(id),
+  kind text not null check (kind in ('warranty','rain')),
+  work_id uuid,                                   -- warranty tasks: the work under warranty
+  alert_date date,                                -- rain tasks: the day of the rain alert
+  outcome text check (outcome in ('flooded','blocked','damaged','fine')), -- after the rain
+  status text not null default 'open' check (status in ('open','done','cancelled')),
+  reason text not null,
+  checklist jsonb not null default '[]',          -- items to check
+  due_on date,
+  assigned_to uuid references profiles(id),       -- empty = anyone who can see the asset
+  inspection_id uuid,                             -- the inspection that completed it
+  created_by uuid default auth.uid() references profiles(id), -- empty = made by the server
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  foreign key (inspection_id, asset_id) references inspections (id, asset_id),
+  foreign key (work_id, asset_id) references works (id, asset_id),
+  check (status <> 'done' or inspection_id is not null),
+  check ((kind = 'warranty') = (work_id is not null)),
+  check ((kind = 'rain') = (alert_date is not null)),
+  check (outcome is null or kind = 'rain'),
+  check (status <> 'done' or kind <> 'rain' or outcome is not null)
+);
+-- Any status counts, so a repeated run never recreates a finished or cancelled task
+create unique index on tasks (work_id) where kind = 'warranty';
+create unique index on tasks (asset_id, alert_date) where kind = 'rain';
+
+-- Entries from old registers. asset_id stays empty until someone maps the entry.
 create table old_records (
-  id            bigint generated always as identity primary key,
-  title         text not null,
-  source        text not null,
-  record_date   date,
-  storage_path  text,
-  asset_id      text references assets (id),     -- empty until linked
-  linked_by     uuid references profiles (user_id)
+  id uuid primary key default gen_random_uuid(),
+  panchayat_id uuid not null references panchayats(id),
+  title text not null,
+  source text not null,                           -- register and page, file and row
+  record_date date,
+  details jsonb not null default '{}',            -- the entry as written
+  storage_path text,                              -- scan, if any
+  asset_id uuid,
+  linked_by uuid references profiles(id),
+  linked_at timestamptz,
+  created_by uuid default auth.uid() references profiles(id),
+  created_at timestamptz not null default now(),
+  -- an entry can only be mapped to an asset in its own panchayat
+  foreign key (asset_id, panchayat_id) references assets (id, panchayat_id) on update cascade
+);
+create index on old_records (panchayat_id) where asset_id is null;
+
+create table audit_log (
+  id bigint generated always as identity primary key,
+  table_name text not null,
+  row_id uuid not null,
+  action text not null,
+  changed_by uuid,
+  changed_at timestamptz not null default now(),
+  new_data jsonb
 );
 
-create table road_segments (
-  id        text primary key,
-  asset_id  text not null references assets (id),
-  from_m    integer not null check (from_m >= 0),
-  to_m      integer not null,
-  condition asset_condition not null,
-  finding   text,
-  line      geometry(LineString, 4326) not null,
-  check (to_m > from_m)
-);
-create index road_segments_line_idx on road_segments using gist (line);
+-- Access helpers
+create function is_district_admin() returns boolean
+language sql stable security definer set search_path = public, extensions as
+$$ select exists (select 1 from profiles
+                  where id = auth.uid() and role = 'admin' and district_wide) $$;
 
-create table photo_reports (
-  id            bigint generated always as identity primary key,
-  photo_id      bigint not null references photos (id),
-  asset_id      text references assets (id),
-  defect        text not null,
-  severity      asset_condition not null,
-  position      text,
-  description   text,
-  model_output  jsonb,                           -- raw YOLO result, kept for checking
-  status        text not null default 'draft' check (status in ('draft', 'confirmed', 'rejected')),
-  reviewed_by   uuid references profiles (user_id),
-  reviewed_at   timestamptz
-);
+create function my_role() returns user_role
+language sql stable security definer set search_path = public, extensions as
+$$ select role from profiles where id = auth.uid() $$;
 
-create table evidence_scores (
-  id           bigint generated always as identity primary key,
-  work_id      bigint not null references works (id),
-  score        integer not null check (score between 0 and 100),
-  reasons      jsonb not null,
-  decision     text check (decision in ('accept', 'ask-for-more')),
-  decided_by   uuid references profiles (user_id),
-  decided_at   timestamptz,
-  created_at   timestamptz not null default now()
-);
+create function app_role() returns text
+language sql stable security definer set search_path = public, extensions as
+$$
+  select case
+    when role = 'field' then 'field'
+    when district_wide then 'district'
+    when role = 'officer' and panchayat_id is not null then 'panchayat'
+    when role = 'officer' and block is not null then 'block'
+  end                                             -- anything else: no app role
+  from profiles where id = auth.uid()
+$$;
 
-create table notice_drafts (
-  id          bigint generated always as identity primary key,
-  asset_id    text not null references assets (id),
-  subject     text not null,
-  body        text not null,
-  created_by  uuid references profiles (user_id),
-  created_at  timestamptz not null default now()
-);
+create function can_see(p uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as
+$$
+  select exists (
+    select 1 from profiles me join panchayats pa on pa.id = p
+    where me.id = auth.uid()
+      and (me.district_wide
+        or me.panchayat_id = p
+        or (me.role in ('officer','admin') and me.panchayat_id is null
+            and me.block = pa.block))
+  )
+$$;
 
--- Supabase exposes tables through its own API, so row-level security must be on.
--- With no policies, normal users can read nothing. Member 1 adds policies per role.
-alter table blocks enable row level security;
-alter table panchayats enable row level security;
-alter table profiles enable row level security;
-alter table contractors enable row level security;
-alter table assets enable row level security;
-alter table works enable row level security;
-alter table inspections enable row level security;
-alter table photos enable row level security;
-alter table old_records enable row level security;
-alter table road_segments enable row level security;
-alter table photo_reports enable row level security;
-alter table evidence_scores enable row level security;
-alter table notice_drafts enable row level security;
+create function can_see_asset(a uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as
+$$ select exists (select 1 from assets where id = a and can_see(panchayat_id)) $$;
+
+-- The database sets the receive time and flags times in the future
+create function stamp_inspection() returns trigger
+language plpgsql set search_path = public, extensions as
+$$
+begin
+  new.created_at := now();
+  new.future_dated := new.captured_at > now() + interval '5 minutes';
+  return new;
+end $$;
+create trigger inspections_stamp before insert on inspections
+for each row execute function stamp_inspection();
+
+-- The condition comes from the newest inspection that has an accepted photo.
+-- Accepted: score 70 or more, or approved by an officer. Rejected photos and
+-- future-dated inspections never count.
+create function refresh_condition(a uuid) returns void
+language plpgsql security definer set search_path = public, extensions as
+$$
+declare best record;
+begin
+  perform 1 from assets where id = a for update;  -- one refresh at a time
+  select i.id, i.condition into best from inspections i
+  where i.asset_id = a and not i.future_dated
+    and exists (select 1 from photos p where p.inspection_id = i.id
+                and (p.review_status = 'accepted'
+                  or (p.review_status = 'pending' and p.trust_score >= 70
+                      and p.captured_at <= p.created_at + interval '5 minutes')))
+  order by i.captured_at desc, i.created_at desc
+  limit 1;
+  if found then
+    update assets set condition = best.condition, condition_inspection_id = best.id
+    where id = a and (condition is distinct from best.condition
+                      or condition_inspection_id is distinct from best.id);
+  else  -- the only accepted photo was rejected: back to "not inspected"
+    update assets set condition = null, condition_inspection_id = null
+    where id = a and condition_inspection_id is not null;
+  end if;
+end $$;
+
+create function apply_photo() returns trigger
+language plpgsql security definer set search_path = public, extensions as
+$$
+begin
+  if new.inspection_id is not null then
+    perform refresh_condition(new.asset_id);
+  end if;
+  return new;
+end $$;
+create trigger photos_apply after insert or update of review_status on photos
+for each row execute function apply_photo();
+
+-- The reviewer is always the signed-in user
+create function stamp_review() returns trigger
+language plpgsql set search_path = public, extensions as
+$$
+begin
+  new.reviewed_by := auth.uid();
+  return new;
+end $$;
+create trigger photos_review before update of review_status, review_reason on photos
+for each row execute function stamp_review();
+
+-- Trust score is set by the database, so the phone cannot choose it
+create function score_photo() returns trigger
+language plpgsql security definer set search_path = public, extensions as
+$$
+declare score int := 100; reasons text[] := '{}';
+begin
+  if new.lat is null or new.lng is null then
+    score := score - 40; reasons := reasons || 'No location'::text;
+  elsif (select st_distance(geometry::geography,
+           st_setsrid(st_makepoint(new.lng, new.lat), 4326)::geography)
+         from assets where id = new.asset_id) > 100 then
+    score := score - 40; reasons := reasons || 'Over 100 m from asset'::text;
+  end if;
+  if new.captured_at > now() + interval '5 minutes' then
+    reasons := reasons || 'Captured time is in the future'::text;
+  end if;
+  if exists (select 1 from photos where file_hash = new.file_hash) then
+    score := score - 40; reasons := reasons || 'Photo used before'::text;
+  end if;
+  new.trust_score := greatest(score, 0);
+  new.trust_reasons := reasons;
+  new.review_status := 'pending';   -- the phone cannot approve its own photo
+  new.uploaded_by := coalesce(auth.uid(), new.uploaded_by); -- only the server may name someone else
+  new.reviewed_by := null;
+  new.review_reason := null;
+  new.created_at := now();
+  return new;
+end $$;
+create trigger photos_score before insert on photos
+for each row execute function score_photo();
+
+-- Field staff may only fill in and complete a task, not reassign it or move its date
+create function guard_task() returns trigger
+language plpgsql set search_path = public, extensions as
+$$
+begin
+  if my_role() = 'field' and (new.assigned_to is distinct from old.assigned_to
+                              or new.due_on is distinct from old.due_on) then
+    raise insufficient_privilege using message = 'Field staff can only complete a task';
+  end if;
+  if new.kind = 'warranty' and new.status = 'done'
+     and (old.status <> 'done' or new.inspection_id is distinct from old.inspection_id)
+     and not exists (select 1 from photos p where p.inspection_id = new.inspection_id
+                     and p.review_status <> 'rejected') then
+    raise check_violation using message = 'A warranty inspection needs a photo';
+  end if;
+  new.completed_at := case when new.status = 'done' then coalesce(old.completed_at, now()) end;
+  return new;
+end $$;
+create trigger tasks_guard before update on tasks
+for each row execute function guard_task();
+
+create function stamp_link() returns trigger
+language plpgsql set search_path = public, extensions as
+$$
+begin
+  if new.asset_id is distinct from old.asset_id then
+    new.linked_by := case when new.asset_id is not null then auth.uid() end;
+    new.linked_at := case when new.asset_id is not null then now() end;
+  end if;
+  return new;
+end $$;
+create trigger old_records_link before update of asset_id on old_records
+for each row execute function stamp_link();
+
+create function write_audit() returns trigger
+language plpgsql security definer set search_path = public, extensions as
+$$
+begin
+  insert into audit_log (table_name, row_id, action, changed_by, new_data)
+  values (tg_table_name, new.id, tg_op, auth.uid(), to_jsonb(new));
+  return new;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records'] loop
+    execute format('create trigger %I after insert or update on %I for each row execute function write_audit()', t || '_audit', t);
+  end loop;
+  foreach t in array array['panchayats','profiles','assets','inspections','photos','works','flood_events','ai_results','tasks','old_records','audit_log'] loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;
+
+-- Row Level Security. No delete policies: app users cannot delete.
+create policy read_panchayats on panchayats for select to authenticated using (true);
+create policy read_profile on profiles for select to authenticated
+  using (id = auth.uid() or is_district_admin());
+create policy admin_add_profile on profiles for insert to authenticated
+  with check (is_district_admin());
+create policy admin_edit_profile on profiles for update to authenticated
+  using (is_district_admin()) with check (is_district_admin());
+
+create policy read_assets on assets for select to authenticated using (can_see(panchayat_id));
+create policy add_assets on assets for insert to authenticated
+  with check (can_see(panchayat_id) and created_by = auth.uid()
+    and (my_role() <> 'field' or (not verified and condition is null)));
+create policy edit_assets on assets for update to authenticated
+  using (can_see(panchayat_id) and my_role() in ('officer','admin'))
+  with check (can_see(panchayat_id));
+
+create policy read_inspections on inspections for select to authenticated using (can_see_asset(asset_id));
+create policy add_inspections on inspections for insert to authenticated
+  with check (can_see_asset(asset_id) and inspected_by = auth.uid());
+
+create policy read_photos on photos for select to authenticated using (can_see_asset(asset_id));
+create policy add_photos on photos for insert to authenticated with check (can_see_asset(asset_id));
+-- Nobody can review their own photo: resetting a rejection would approve it too.
+create policy review_photos on photos for update to authenticated
+  using (can_see_asset(asset_id) and my_role() in ('officer','admin') and uploaded_by <> auth.uid())
+  with check (can_see_asset(asset_id) and reviewed_by = auth.uid());
+
+create policy read_works on works for select to authenticated using (can_see_asset(asset_id));
+create policy add_works on works for insert to authenticated
+  with check (can_see_asset(asset_id) and my_role() in ('officer','admin'));
+create policy edit_works on works for update to authenticated
+  using (can_see_asset(asset_id) and my_role() in ('officer','admin'))
+  with check (can_see_asset(asset_id));
+
+create policy read_floods on flood_events for select to authenticated using (can_see_asset(asset_id));
+create policy add_floods on flood_events for insert to authenticated
+  with check (can_see_asset(asset_id) and recorded_by = auth.uid());
+
+create policy read_ai on ai_results for select to authenticated
+  using (exists (select 1 from photos p where p.id = photo_id));
+create policy add_ai on ai_results for insert to authenticated
+  with check (exists (select 1 from photos p where p.id = photo_id));
+create policy confirm_ai on ai_results for update to authenticated
+  using (exists (select 1 from photos p where p.id = photo_id
+                 and (my_role() in ('officer','admin') or p.uploaded_by = auth.uid())))
+  with check (exists (select 1 from photos p where p.id = photo_id));
+
+create policy read_tasks on tasks for select to authenticated using (can_see_asset(asset_id));
+create policy add_tasks on tasks for insert to authenticated
+  with check (can_see_asset(asset_id) and my_role() in ('officer','admin')
+    and created_by = auth.uid() and status = 'open');
+create policy manage_tasks on tasks for update to authenticated
+  using (can_see_asset(asset_id) and my_role() in ('officer','admin'))
+  with check (can_see_asset(asset_id) and my_role() in ('officer','admin'));
+create policy complete_tasks on tasks for update to authenticated
+  using (can_see_asset(asset_id) and my_role() = 'field' and status = 'open'
+    and (assigned_to is null or assigned_to = auth.uid()))
+  with check (can_see_asset(asset_id) and my_role() = 'field' and status in ('open','done'));
+
+create policy read_old_records on old_records for select to authenticated using (can_see(panchayat_id));
+create policy add_old_records on old_records for insert to authenticated
+  with check (can_see(panchayat_id) and my_role() in ('officer','admin') and created_by = auth.uid()
+    and (storage_path is null or storage_path like panchayat_id::text || '/%'));
+create policy edit_old_records on old_records for update to authenticated
+  using (can_see(panchayat_id) and my_role() in ('officer','admin'))
+  with check (can_see(panchayat_id));
+
+create policy read_audit on audit_log for select to authenticated using (is_district_admin());
+
+-- Map view: geometry as GeoJSON; security_invoker keeps the rules above
+create view assets_geo with (security_invoker = true) as
+select id, code, type, name, panchayat_id, parent_id, owner_department, condition,
+       built_on, warranty_end, people_served, verified, active, low_lying, created_by, specs,
+       extensions.st_asgeojson(geometry)::json as geojson
+from assets;
+
+-- Nearest active assets. security invoker: the caller's row rules apply.
+create function nearby_assets(p_lat double precision, p_lng double precision, p_limit int default 20)
+returns table (id uuid, code text, name text, type asset_type, condition condition_level,
+               panchayat_id uuid, distance_m double precision)
+language sql stable security invoker set search_path = public, extensions as
+$$
+  select a.id, a.code, a.name, a.type, a.condition, a.panchayat_id,
+         st_distance(a.geometry::geography, st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography)
+  from assets a
+  where a.active
+  order by 7
+  limit least(greatest(coalesce(p_limit, 20), 1), 100)
+$$;
+
+-- Grants. Supabase grants everything on new objects by default, so remove that first.
+revoke all on panchayats, profiles, assets, inspections, photos, works, flood_events,
+  ai_results, tasks, old_records, audit_log, assets_geo from public, anon, authenticated, service_role;
+revoke all on sequence audit_log_id_seq from public, anon, authenticated, service_role;
+
+grant usage on schema public to authenticated, service_role;
+
+grant select on panchayats, profiles, assets, assets_geo, inspections, photos, works,
+  flood_events, ai_results, tasks, old_records, audit_log to authenticated, service_role;
+
+grant insert, update on profiles, works to authenticated, service_role;
+grant insert on assets, inspections, flood_events to authenticated, service_role;
+grant insert (id, asset_id, inspection_id, work_id, stage, path, lat, lng, accuracy_m,
+  captured_at, file_hash) on photos to authenticated, service_role;
+grant insert (uploaded_by) on photos to service_role;  -- the server uploads on someone's behalf
+grant insert (id, asset_id, kind, work_id, alert_date, reason, checklist, due_on, assigned_to) on tasks to authenticated, service_role;
+grant update (status, inspection_id, outcome, due_on, assigned_to) on tasks to authenticated, service_role;
+grant insert (id, panchayat_id, title, source, record_date, details, storage_path) on old_records
+  to authenticated, service_role;
+grant update (title, source, record_date, details, asset_id) on old_records to authenticated, service_role;
+grant insert (id, photo_id, detections, suggested) on ai_results to authenticated, service_role;
+
+grant update (code, type, name, panchayat_id, parent_id, owner_department, condition, geometry,
+  built_on, warranty_end, people_served, verified, active, low_lying, specs) on assets to authenticated, service_role;
+grant update (review_status, review_reason) on photos to authenticated;
+grant update (confirmed, confirmed_detections, notes) on ai_results to authenticated;
+grant insert, update on panchayats to service_role;   -- loading master data
+
+revoke execute on function my_role(), app_role(), is_district_admin(), can_see(uuid), can_see_asset(uuid),
+  refresh_condition(uuid) from public, anon, authenticated, service_role;
+grant execute on function my_role(), app_role(), is_district_admin(), can_see(uuid), can_see_asset(uuid)
+  to authenticated, service_role;
+
+-- Photo storage. Private bucket, files stored as <asset id>/<file name>.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 10485760, array['image/jpeg','image/png','image/webp']);
+
+create function can_see_photo_file(file_name text) returns boolean
+language sql stable security definer set search_path = public, extensions as
+$$ select exists (select 1 from assets
+                  where id::text = split_part(file_name, '/', 1) and can_see(panchayat_id)) $$;
+revoke execute on function can_see_photo_file(text) from public, anon;
+grant execute on function can_see_photo_file(text) to authenticated, service_role;
+
+-- No update or delete policy, so an uploaded photo cannot be replaced or removed.
+create policy read_photo_files on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and public.can_see_photo_file(name));
+create policy add_photo_files on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and public.can_see_photo_file(name));
+revoke execute on function nearby_assets(double precision, double precision, int) from public, anon;
+grant execute on function nearby_assets(double precision, double precision, int) to authenticated, service_role;
+
+-- Scanned old registers. Private bucket, files stored as <panchayat id>/<file name>.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('records', 'records', false, 10485760, array['application/pdf','image/jpeg','image/png','image/webp']);
+
+create function can_see_record_file(file_name text) returns boolean
+language sql stable security definer set search_path = public, extensions as
+$$ select exists (select 1 from panchayats
+                  where id::text = split_part(file_name, '/', 1) and can_see(id)) $$;
+revoke execute on function can_see_record_file(text) from public, anon;
+grant execute on function can_see_record_file(text) to authenticated, service_role;
+
+create policy read_record_files on storage.objects for select to authenticated
+  using (bucket_id = 'records' and public.can_see_record_file(name));
+create policy add_record_files on storage.objects for insert to authenticated
+  with check (bucket_id = 'records' and public.can_see_record_file(name)
+    and public.my_role() in ('officer','admin'));

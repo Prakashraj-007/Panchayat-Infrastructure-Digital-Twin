@@ -50,6 +50,21 @@ No other file needs to change.
 
 The chosen role is kept in the browser and changes the menu, dashboard and default area. This is display only. Real access control needs Supabase Auth, a check in `core/auth.py` on every router, and row-level security in the database.
 
+**Sign-in mapping.** The database has three roles. `app_role()` in `schema.sql` turns a profile into the app's four:
+
+| App role | Profile in the database |
+|---|---|
+| Field | `field` |
+| Panchayat | `officer` with a panchayat |
+| Block | `officer` with a block and no panchayat |
+| District | `officer` or `admin` with `district_wide` |
+
+Any other profile gets no app role, and sign-in should refuse it.
+
+**Features and rules.** `docs/FEATURES.md` describes each feature.
+
+**Database tests.** Run `docs/schema.sql` once on a new Supabase project, then `docs/schema_test.sql`. The tests roll back everything they create.
+
 ## Planned connections
 
 | Service | Use | Where it will connect |
