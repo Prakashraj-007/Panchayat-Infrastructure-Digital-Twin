@@ -2,9 +2,69 @@
 
 A web app for Rural Development officers and Village Panchayats that shows every asset, its condition and its work history. It is in English only, with no public access.
 
-Tables and database rules match `docs/schema.sql`. API paths follow the code: each feature is served under `/api/<feature>`, and `docs/api.md` lists what exists today. Paths marked *planned* are not built yet. Numeric limits are **proposals** to confirm as a team.
+It covers what is done so far, the full workflow, and the work left for each of the 5 members.
 
-## Read this first
+**How to read it**
+- **New** = not in the first guide. It needs team agreement, and most items need a database change (see [Database changes](#database-changes-needed)).
+- *planned* = an API path that does not exist yet.
+- Numeric limits are **proposals** to confirm as a team.
+
+**Contents**
+1. [Done so far](#1-done-so-far)
+2. [Rules for everyone](#2-rules-for-everyone)
+3. [Full workflow](#3-full-workflow)
+4. [Member 1](#4-member-1-login-asset-passport-duplicate-alerts-database): Login, Asset passport, Duplicate alerts, database
+5. [Member 2](#5-member-2-field-update-road-segments): Field update, Road segments
+6. [Member 3](#6-member-3-asset-map-3d-map-dashboard): Asset map, 3D map, Dashboard
+7. [Member 4](#7-member-4-photo-to-report-evidence-score): Photo-to-report, Evidence score
+8. [Member 5](#8-member-5-warranty-watch-rain-inspections-repair-priority): Warranty watch, Rain inspections, Repair priority
+9. [Build order](#9-build-order)
+10. [Demo path](#10-demo-path)
+
+---
+
+## 1. Done so far
+
+Status on **26 December 2026**. Update this section when a feature changes.
+
+### Summary
+
+| Part | Status |
+| --- | --- |
+| Screens for all 13 features | Done, with sample data |
+| Backend routes for all 13 features | Done. Most return examples or "not implemented" |
+| Database design (`docs/schema.sql`) | Written, with access rules and a test script |
+| Sign-in with email and password | Built |
+| Asset list and passport from the database | Built |
+| Add a repair | Built |
+| Everything else that saves data | Not built |
+| Photo upload, AI model, weather forecast | Not connected |
+
+### By feature
+
+| Member | Feature | Works with real data | Still sample or not built |
+| --- | --- | --- | --- |
+| 1 | Login | Sign-in; role and area from the database | Sign-in renewal, area name in the header |
+| 1 | Asset passport | List, passport, add a repair | Close a repair, link an old record |
+| 1 | Duplicate alerts | Nothing | Every check gives the same two warnings |
+| 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
+| 2 | Road segments | Nothing | Segments are invented |
+| 3 | Asset map | GPS position on the Add asset form | Asset list, saving a new asset |
+| 3 | 3D map | Nothing | Models use sample assets and standard sizes |
+| 3 | Dashboard | Nothing | All numbers |
+| 4 | Photo-to-report | Nothing | Photo upload, AI, saving |
+| 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
+| 5 | Warranty watch | Nothing | List, tasks, notice |
+| 5 | Rain inspections | Nothing | Forecast, tasks, results |
+| 5 | Repair priority | Nothing | The order is written by hand |
+
+### Where the work is
+
+Everything above is in `main` on GitHub. **Members 2 to 5:** start a new branch from the latest `main`. It has the sign-in and database helpers you need.
+
+---
+
+## 2. Rules for everyone
 
 **Tech stack**
 
@@ -20,12 +80,20 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 
 **How a request travels:** screen → feature `api.ts` → FastAPI → Supabase. The user's login token goes with every request, so database access rules apply.
 
-**Rules for everyone**
+**Team rules**
 - Work only in your own feature folders: `frontend/src/features/<name>` and `backend/app/features/<name>`.
 - Never import from another feature. Share through `shared/`.
-- Ask the team before changing `shared/`, `core/` or the database schema.
+- Agree changes to `shared/`, `core/` or the database file with the team before they go into `main`.
 - Never commit `.env`. The secret key never goes in the frontend.
-- Work on a branch and open a pull request.
+- Work on a branch and open a pull request. Run lint and build first.
+- Keep the "Sample data" label until your screen shows real data.
+- Update your feature's README, `docs/api.md` and section 1 of this file when something becomes real.
+
+**How to connect your feature to the database**
+1. In your `router.py`, add `db: Database = Depends(get_db)` to the endpoint. This also requires sign-in.
+2. In your `service.py`, read with `db.select(...)` or `db.select_all(...)`, and save with `db.insert(...)`.
+3. Set `VITE_USE_MOCK=false` in `frontend/.env.local` and test.
+4. `asset_passport` is the working example to copy.
 
 **Common values**
 - Condition: Good (green), Fair (yellow), Poor (orange), Critical (red)
@@ -33,35 +101,65 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 
 **Roles**
 
-| Role in the app | Database role | Sees |
-| --- | --- | --- |
-| Field staff | field | Own panchayat |
-| Panchayat officer | officer | Own panchayat |
-| Block officer | officer | Own block |
-| District officer | officer or admin | Whole district |
+| Role in the app | Database role | Sees | Main job |
+| --- | --- | --- | --- |
+| Field staff | field | Own panchayat | Inspect, take photos, report problems |
+| Panchayat officer | officer | Own panchayat | Check, approve, manage repairs |
+| Block officer | officer | Own block | Monitor, step in when needed |
+| District officer | officer or admin | Whole district | Monitor, compare, plan budgets |
 
-**How the database tells them apart** (`app_role()` in `schema.sql`)
-- Field staff: role `field`.
-- Panchayat officer: `officer` with a panchayat.
-- Block officer: `officer` with a block and no panchayat.
-- District officer: `officer` or `admin` with the `district_wide` flag set. Empty panchayat and block fields alone give no access.
-- Only an admin with `district_wide` can manage profiles or read the audit log.
-
-**Owners**
-
-| Member | Features |
-| --- | --- |
-| 1 | Login, Asset passport, Duplicate alerts, database |
-| 2 | Field update, Road segments |
-| 3 | Asset map, 3D map, Dashboard |
-| 4 | Photo-to-report, Evidence score |
-| 5 | Warranty watch, Rain inspections, Repair priority |
-
-**Build order:** database and login → assets on the map → field update → evidence score → the rest.
+A district **admin** can also manage user accounts and read the change log. Contractors and the public have no login.
 
 ---
 
-## 1. Login and roles (`auth`) · Member 1
+## 3. Full workflow
+
+### Main steps
+
+| Step | What happens | Who | Feature |
+| --- | --- | --- | --- |
+| 1 | Register assets by form or CSV (**New**) | Field staff, officer | Asset map |
+| 2 | Approve assets added by field staff | Panchayat officer | Asset map |
+| 3 | Split roads into 200 m segments | App | Road segments |
+| 4 | Create routine inspection tasks (**New**) | App | Field update |
+| 5 | Inspect with a photo and checklist | Field staff | Field update |
+| 6 | Suggest road defects from the photo | App, then field staff confirm | Photo-to-report |
+| 7 | Score the photo; review doubtful ones | App, officer | Evidence score |
+| 8 | Request a repair (**New**) | Field staff | Field update |
+| 9 | Check for duplicate work and active warranty | App | Duplicate alerts |
+| 10 | Approve or reject the request (**New**) | Panchayat officer | Asset passport |
+| 11 | Take "after" photos when the work is finished | Field staff | Field update |
+| 12 | Compare photos and close the work | Panchayat officer | Evidence score, Asset passport |
+| 13 | Watch the warranty until it ends | App, officer | Warranty watch |
+
+Running all the time: Rain inspections, Repair priority and the Dashboard.
+
+### One repair from start to finish
+
+| Step | Who | Status shown |
+| --- | --- | --- |
+| 1. Finds a pothole and requests a repair | Field staff | Requested (**New**) |
+| 2. Checks for duplicates and warranty | App | Requested |
+| 3. Approves and enters the contractor, cost and dates | Panchayat officer | Approved |
+| 4. Marks the work as started | Panchayat officer | In progress |
+| 5. Takes "after" photos | Field staff | Waiting for check (**New**) |
+| 6. Compares photos and closes the work | Panchayat officer | Completed |
+
+If step 3 is refused, the request is **Rejected** with a reason. If step 6 is refused, the work goes back to **In progress** with a reason.
+
+A block officer can approve when the panchayat officer is unavailable.
+
+### What the app never does by itself
+- Approve a repair or block a work.
+- Send a notice to a contractor.
+- Accept an AI result without staff confirming it.
+- Call anything fraud.
+
+---
+
+## 4. Member 1: Login, Asset passport, Duplicate alerts, database
+
+### Login and roles (`auth`)
 
 **Purpose:** each user sees only what their role allows.
 
@@ -71,43 +169,24 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 3. The app loads the user's profile (role, panchayat, block).
 4. Menus and data are limited to that role.
 
-**Tech:** Supabase Auth, Row Level Security, React protected routes.
-
 **Data:** `profiles`, `panchayats`.
 
-**API:** `GET /api/auth/me` (planned)
+**API:** `POST /api/auth/login`, `GET /api/auth/me`
+
+**Done**
+- [x] Sign-in with a real account; role and area come from the database.
+- [x] Accounts without a role are refused.
+
+**To do**
+- [ ] Renew the sign-in before it expires (one hour by default).
+- [ ] Show the user's real area in the header.
+- [ ] Help each member add the sign-in check to their routes. Only `/api/auth/me` and Asset passport have it now.
 
 **Done when**
 - Wrong passwords are rejected and public sign-up is off.
 - A panchayat user cannot read another panchayat's assets, even by calling the API directly.
 
----
-
-## 2. Asset map and Add asset (`asset-map`) · Member 3
-
-**Purpose:** show all assets on one map and register new ones.
-
-**Flow**
-1. The map loads assets the user is allowed to see.
-2. User filters by type, condition or panchayat.
-3. Clicking an asset opens a summary and a link to its passport.
-4. **Add asset:** staff stand at the asset, use GPS (or tap the map), choose the type, enter details and save.
-5. Roads and drains are drawn as lines, ponds as areas, others as points.
-6. New assets added by field staff stay unverified until an officer approves.
-
-**Tech:** MapLibre GL JS, GeoJSON, browser Geolocation, PostGIS.
-
-**Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
-
-**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`
-
-**Done when**
-- A newly added asset appears in the correct place after refresh.
-- Filters work, and points, lines and areas all draw.
-
----
-
-## 3. Asset passport and work history (`asset-passport`) · Member 1
+### Asset passport and work history (`asset-passport`)
 
 **Purpose:** one record holding everything about an asset.
 
@@ -115,32 +194,98 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 1. Open an asset from the map or list.
 2. View details, inspections, photos, works and spending.
 3. Link an old register record to the asset.
-4. Add a repair work: title, type, contractor, cost, dates. Types: construction, repair, maintenance, resurfacing, desilting, painting, electrical, other.
-5. Close the work with an after photo and warranty end date.
+4. **New:** open a repair request, check its photos and warnings, then approve or reject it with a reason. Approval creates the work.
+5. Officers can still add a repair directly.
+6. Close the work with an after photo, final cost, completion date and warranty end date.
 
-**Tech:** React tabs, FastAPI, PostgreSQL.
+**Data:** `assets`, `inspections`, `photos`, `works`, `old_records`, `repair_requests` (**New**).
 
-**Data:** `assets`, `inspections`, `photos`, `works`, `old_records` (entries stay unmapped until linked; officers can correct them). Scans go in the private `records` bucket as `<panchayat id>/<file name>`.
+**API:** `GET /api/asset-passport/assets`, `GET /api/asset-passport/assets/{id}`, `POST /api/asset-passport/assets/{id}/repairs`, `POST /api/asset-passport/repairs/{work_id}/close`, `POST /api/asset-passport/assets/{id}/old-records`, `GET /api/asset-passport/requests` (planned), `POST /api/asset-passport/requests/{id}/decision` (planned)
 
-**API:** `GET /api/asset-passport/assets/{id}`, `POST /api/asset-passport/assets/{id}/repairs`, `POST /api/asset-passport/repairs/{work_id}/close`, `POST /api/asset-passport/assets/{id}/old-records`
+**Done**
+- [x] Asset list and passport from the database.
+- [x] Officers can add a repair.
+
+**To do**
+- [ ] Close a repair.
+- [ ] Link and unlink old records.
+- [ ] Show photos in the passport.
+- [ ] Show the inspector's name. Other people now appear as "Another staff member".
+- [ ] **New:** repair request list with approve and reject.
 
 **Done when**
 - History is shown newest first and total spend is correct.
 - Nothing is deleted; assets are marked inactive instead.
+- A rejected request shows its reason to the person who raised it.
+
+### Duplicate work alerts (`duplicate-alerts`)
+
+**Purpose:** warn before money is spent twice.
+
+**Flow**
+1. An officer enters a proposed work, or field staff send a repair request (**New**).
+2. The system searches previous and ongoing works.
+3. It flags the same asset or segment, or the same work type within 10 m, in the last 24 months.
+4. It also warns if a warranty is still active.
+5. The officer sees the warning **before** deciding, and records the reason.
+
+**Tech:** PostGIS `ST_DWithin`, date and type rules.
+
+**Data:** `works` (including decision reason), `assets`.
+
+**API:** `GET /api/duplicate-alerts/warnings`, `POST /api/duplicate-alerts/check`
+
+**To do**
+- [ ] Ask for the asset or map position and the work type. The form does not send them now.
+- [ ] Do the real check in the database.
+- [ ] Save the officer's reason.
+
+**Done when**
+- A repeated repair raises a warning showing the earlier date and cost.
+- A different work type elsewhere raises none.
+
+### Database and shared backend
+
+**Done**
+- [x] Tables, access rules, photo storage rules and test script are written.
+- [x] Shared helpers to read and add rows as the signed-in user, ready in `main`.
+
+**To do**
+- [ ] Add a helper to **change** rows. The helpers can only read and add now.
+- [ ] Add a helper to upload and open photos. Members 1, 2 and 4 need it.
+- [ ] Add a safe way to run daily jobs. Members 2 and 5 need it.
+- [ ] Make the database changes below and add tests for them.
+
+#### Database changes needed
+
+All are **New** proposals. Nothing here is in `docs/schema.sql` yet.
+
+| Change | Why | Needed by |
+| --- | --- | --- |
+| `assets`: inspection interval in days | Routine inspections | Members 2, 3 |
+| `tasks`: new kind `routine`, one open task per asset | Routine inspections | Member 2 |
+| `repair_requests` table: asset, inspection, description, severity, status, decision reason, linked work | Field staff cannot add works, so requests need their own table | Members 1, 2 |
+| `works`: new status `awaiting_check` | Officer checks before closing | Members 1, 2, 4 |
+| `notices` table: work, text, status, date sent, reply | Track contractor replies | Member 5 |
 
 ---
 
-## 4. Simple field update (`field-update`) · Member 2
+## 5. Member 2: Field update, Road segments
+
+### Simple field update (`field-update`)
 
 **Purpose:** update an asset's condition in under a minute.
 
 **Flow**
-1. The app lists the nearest assets by GPS.
-2. Staff pick one and take a photo with the live camera.
-3. The app records location, accuracy and time.
-4. Staff tick a short checklist and choose the condition.
-5. Without a network, the record is saved on the phone.
-6. When the network returns, it syncs automatically.
+1. The app shows the user's tasks: routine (**New**), warranty and rain.
+2. It also lists the nearest assets by GPS.
+3. Staff pick one and take a photo with the live camera.
+4. The app records location, accuracy and time.
+5. For a road, the app suggests the nearest segment and staff confirm it.
+6. Staff tick a short checklist and choose the condition.
+7. **New:** if there is a defect, staff tap **Request repair**, add a description and severity, and send.
+8. For a finished repair, staff take "after" photos.
+9. Without a network, the record is saved on the phone and syncs later.
 
 **Checklist examples**
 
@@ -153,19 +298,170 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 | Pond | bund damage, silt, weeds, encroachment |
 | Streetlight | working, pole damage |
 
+**Routine inspection interval (New)**
+
+| Type | Suggested interval |
+| --- | --- |
+| Tank | 4 weeks |
+| Road | 3 months |
+| Drain | 3 months |
+| Pond | 3 months |
+| Building | 6 months |
+| Streetlight | 3 months |
+
+Tank and road come from the project workflow. The others are suggestions to confirm with an officer. Officers can change the interval for any asset.
+
 **Tech:** browser camera and Geolocation, IndexedDB, service worker. Camera and location need HTTPS on a phone.
 
-**Data:** `inspections`, `photos`, Supabase Storage.
+**Data:** `assets`, `inspections`, `photos`, `tasks`, `repair_requests` (**New**), Supabase Storage.
 
-**API:** `GET /api/field-update/nearby?lat=&lng=` (uses the `nearby_assets` database function), `POST /api/field-update/updates`
+**API:** `GET /api/field-update/nearby?lat=&lng=`, `GET /api/field-update/forms/{asset_id}`, `POST /api/field-update/updates`, `GET /api/field-update/tasks` (planned), `POST /api/field-update/repair-requests` (planned)
+
+**To do**
+- [ ] Real nearby list, using the `nearby_assets` database function.
+- [ ] Save an inspection with its checklist.
+- [ ] Upload the photo with time, position and accuracy.
+- [ ] Offline saving and sync.
+- [ ] **New:** task list, including overdue tasks.
+- [ ] **New:** daily job that creates routine tasks.
+- [ ] **New:** repair request form.
 
 **Done when**
 - An inspection made in flight mode syncs later without duplicates.
 - It works on a real phone.
+- Each inspection adds a new record and never replaces an old one.
+- Running the daily job twice does not create a task twice.
+
+### Road segments (`road-segments`)
+
+**Purpose:** record condition for each part of a road, not the whole road.
+
+**Flow**
+1. Choose a road drawn as a line.
+2. The app splits it every **200 m** (**New**; the first guide said 500 m as an example).
+3. The last segment can be shorter. A 1.1 km road gives five segments of 200 m and one of 100 m.
+4. Each segment is saved as a road asset whose `parent_id` is the main road.
+5. Inspections and works attach to a segment.
+6. The map colours each segment by its condition.
+
+**Tech:** PostGIS `ST_LineSubstring`, MapLibre line layers.
+
+**Data:** `assets` (with `parent_id`).
+
+**API:** `GET /api/road-segments/roads`, `POST /api/road-segments/roads/{id}/split` (planned)
+
+**To do**
+- [ ] Split a real road and save the segments.
+- [ ] Read segments and conditions from the database.
+- [ ] Find the segment nearest to a GPS position.
+
+**Done when**
+- Repairing one segment changes only that segment.
+- Splitting the same road twice does not create extra segments.
+- Segments are not counted as extra roads on the dashboard.
 
 ---
 
-## 5. AI photo-to-report (`photo-report`) · Member 4
+## 6. Member 3: Asset map, 3D map, Dashboard
+
+### Asset map and Add asset (`asset-map`)
+
+**Purpose:** show all assets on one map and register new ones.
+
+**Flow**
+1. The map loads assets the user is allowed to see.
+2. User filters by type, condition or panchayat.
+3. Clicking an asset opens a summary and a link to its passport.
+4. **Add asset:** staff stand at the asset, use GPS (or tap the map), choose the type, enter details, add photos (**New**) and save.
+5. The app fills in the usual inspection interval. The user can change it (**New**).
+6. Roads and drains are drawn as lines, ponds as areas, others as points.
+7. Assets added by field staff stay unverified until an officer approves.
+8. **New, CSV upload:** an officer chooses a file, sees which rows are good and which have errors, then saves the good rows.
+
+**Tech:** MapLibre GL JS, GeoJSON, browser Geolocation, PostGIS.
+
+**Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
+
+**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify` (planned), `POST /api/asset-map/import` (planned)
+
+**To do**
+- [ ] Load assets from the database, including those with no condition yet.
+- [ ] Save a new asset, with line and area drawing.
+- [ ] Officer approval of unverified assets.
+- [ ] **New:** inspection interval and photos on the form.
+- [ ] **New:** CSV upload.
+
+**Done when**
+- A newly added asset appears in the correct place after refresh.
+- Filters work, and points, lines and areas all draw.
+- A CSV with a repeated asset ID or missing position shows the row number and the problem.
+
+### 3D asset map (`map-3d`)
+
+**Purpose:** show assets as 3D objects on a tiltable map.
+
+**Flow**
+1. User opens the 3D view and tilts or rotates the map.
+2. Tanks, buildings and streetlights appear as 3D objects; ponds as water with a raised edge.
+3. Colour shows condition.
+4. Clicking an object opens its passport.
+
+There is no defect marking on models.
+
+**Tech:** MapLibre GL JS 3D layers, Three.js.
+
+**Data:** `assets` only, with height, size and direction in `specs`.
+
+**API:** `GET /api/map-3d/models`
+
+**To do**
+- [ ] Read models from the database.
+- [ ] Use each asset's recorded height and size.
+- [ ] Test on an ordinary laptop and phone.
+
+**Done when**
+- It stays smooth with all sample assets on an ordinary laptop.
+- The 2D map remains available on weak devices.
+
+### Officer dashboard (`dashboard`)
+
+**Purpose:** a quick view for each role.
+
+**What each role sees**
+
+| Role | Main content |
+| --- | --- |
+| Field staff | Own tasks: due, overdue and rain checks |
+| Panchayat officer | Waiting requests, doubtful photos, open works, warranties |
+| Block officer | Panchayats compared, overdue inspections, delayed works |
+| District officer | Blocks compared, spending, top priorities |
+
+**Flow**
+1. After login, show counts by asset type and condition.
+2. Show alerts: overdue inspections (**New**), repair requests (**New**), doubtful evidence, warranties, rain, duplicates.
+3. Show recent inspections, work history and spending.
+4. Clicking a figure opens the matching list.
+
+**Tech:** React, simple charts, database queries.
+
+**Data:** all main tables, limited by role.
+
+**API:** `GET /api/dashboard/summary`
+
+**To do**
+- [ ] Take the role from the signed-in user, not from the address.
+- [ ] Count from the database.
+- [ ] **New:** overdue inspections and waiting requests.
+
+**Done when**
+- Figures match the database and the list they open.
+- Each role sees only its own area.
+
+---
+
+## 7. Member 4: Photo-to-report, Evidence score
+
+### AI photo-to-report (`photo-report`)
 
 **Purpose:** turn one road photo into a draft inspection report.
 
@@ -174,23 +470,28 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 2. The model marks potholes and cracks and counts them.
 3. The app adds road, segment, location, date and past repairs.
 4. It suggests a condition.
-5. Staff correct and confirm. Only then is it saved.
+5. Staff correct and confirm. Only then does it count as a finding.
+6. **New:** confirmed findings can be used in a repair request.
 
 **Tech:** YOLO trained on the RDD2022 road damage dataset, FastAPI. Check the YOLO (AGPL-3.0) and dataset licences.
 
-**Data:** `photos`, `ai_results` (the model's `detections` and `suggested`, plus staff `confirmed`, `confirmed_detections` and `notes`). Field staff can correct results only for photos they uploaded.
+**Data:** `photos`, `ai_results` (the model's `detections` and `suggested`, plus staff `confirmed`, `confirmed_detections` and `notes`).
 
-**API:** `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
+**API:** `GET /api/photo-report/reports`, `GET /api/photo-report/reports/{id}`, `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
 
-**Limits:** it cannot measure depth, exact size, hidden damage or repair cost.
+**Limits:** it cannot measure depth, exact size, hidden damage or repair cost. It works for roads only.
+
+**To do**
+- [ ] Upload a photo and save the report without AI first.
+- [ ] Train and test the model, then connect it.
+- [ ] Mark defects on the photo and let staff correct them.
 
 **Done when**
 - Accuracy is measured on photos the model has not seen, and reported honestly.
 - If the model fails, staff can still tag defects and save the report.
+- Both the model's result and the staff changes are kept.
 
----
-
-## 6. Evidence trust score (`evidence-score`) · Member 4
+### Evidence trust score (`evidence-score`)
 
 **Purpose:** flag doubtful photos and verify repairs.
 
@@ -198,9 +499,8 @@ Tables and database rules match `docs/schema.sql`. API paths follow the code: ea
 1. Every uploaded photo starts at 100 points.
 2. Points are removed for problems.
 3. A score of 70 or more is accepted.
-4. Lower scores go to an officer to accept or reject, with a reason.
-   **Nobody can review a photo they uploaded**, so another officer must do it.
-5. For repairs, before and after photos are compared with a slider.
+4. Lower scores go to an officer to accept or reject, with a reason. **Nobody can review a photo they uploaded**, so another officer must do it.
+5. For repairs, before and after photos are shown side by side with a slider. **The officer decides** if the work is good; the app does not.
 
 | Problem | Points removed |
 | --- | --- |
@@ -214,9 +514,14 @@ A capture time in the future is always sent for review. Offline uploads are not 
 
 **Data:** `photos` (uploader, score, reasons, review status, review reason, reviewer, work, stage).
 
-**API:** `GET /api/evidence-score/queue`, `POST /api/evidence-score/items/{id}/review`
+**API:** `GET /api/evidence-score/queue`, `GET /api/evidence-score/items/{id}`, `POST /api/evidence-score/items/{id}/review`
 
 **Limits:** location and time can be faked, and a web app cannot detect fake-GPS apps. The score assists review; it does not prove truth.
+
+**To do**
+- [ ] Show the real score and reasons from the database.
+- [ ] Save the officer's decision.
+- [ ] Show real before and after photos.
 
 **Done when**
 - A reused photo and a far-away photo are both flagged.
@@ -224,77 +529,9 @@ A capture time in the future is always sent for review. Offline uploads are not 
 
 ---
 
-## 7. 3D asset map (`map-3d`) · Member 3
+## 8. Member 5: Warranty watch, Rain inspections, Repair priority
 
-**Purpose:** show assets as 3D objects on a tiltable map.
-
-**Flow**
-1. User opens the 3D view and tilts or rotates the map.
-2. Tanks, buildings and streetlights appear as 3D objects; ponds as water with a raised edge.
-3. Colour shows condition.
-4. Clicking an object opens its passport.
-
-There is no defect marking on models.
-
-**Tech:** MapLibre GL JS 3D layers, Three.js. Build a few simple reusable models.
-
-**Data:** `assets` only, with height, size and direction in `specs`.
-
-**API:** `GET /api/map-3d/models`
-
-**Done when**
-- It stays smooth with all sample assets on an ordinary laptop.
-- The 2D map remains available on weak devices.
-
----
-
-## 8. Road segments (`road-segments`) · Member 2
-
-**Purpose:** record condition for each part of a road, not the whole road.
-
-**Flow**
-1. Choose a road.
-2. Split it into sections, for example every 500 m.
-3. Each section is saved as a road asset whose `parent_id` is the main road.
-4. Inspections and works attach to a section.
-5. The map colours each section by its condition.
-
-**Tech:** PostGIS `ST_LineSubstring`, MapLibre line layers.
-
-**Data:** `assets` (with `parent_id`).
-
-**API:** `GET /api/road-segments/roads`, `POST /api/road-segments/roads/{id}/split` (planned)
-
-**Done when**
-- Repairing one section changes only that section.
-- Sections are not counted as extra roads on the dashboard.
-
----
-
-## 9. Duplicate work alerts (`duplicate-alerts`) · Member 1
-
-**Purpose:** warn before money is spent twice.
-
-**Flow**
-1. An officer enters a proposed work.
-2. The system searches previous and ongoing works.
-3. It flags the same asset, or the same work type within 10 m, in the last 24 months.
-4. It also warns if a warranty is still active.
-5. The officer approves or cancels and records the reason.
-
-**Tech:** PostGIS `ST_DWithin`, date and type rules.
-
-**Data:** `works` (including decision reason), `assets`.
-
-**API:** `POST /api/duplicate-alerts/check`
-
-**Done when**
-- A repeated repair raises a warning showing the earlier date and cost.
-- A different work type elsewhere raises none. The system never calls anything fraud.
-
----
-
-## 10. Warranty watch (`warranty-watch`) · Member 5
+### Warranty watch (`warranty-watch`)
 
 **Purpose:** catch defects while the contractor is still liable.
 
@@ -304,12 +541,19 @@ There is no defect marking on models.
 3. Staff inspect with a photo.
 4. If damaged, the app drafts a notice with work details and photos.
 5. An officer edits and sends it outside the app.
+6. **New:** the officer records the date sent, the contractor's reply and the result.
 
 **Tech:** scheduled backend job, notice template, print to PDF.
 
-**Data:** `works` (warranty end), `photos`, `tasks`. One task per work, ever. A warranty task can be completed only with an inspection that has a photo. Notice drafts are not saved.
+**Data:** `works` (warranty end), `photos`, `tasks`, `notices` (**New**). One task per work, ever. A warranty task can be completed only with an inspection that has a photo.
 
 **API:** `GET /api/warranty-watch/warranties`, `GET /api/warranty-watch/warranties/{asset_id}/notice`, `POST /api/warranty-watch/warranties/{asset_id}/inspections`
+
+**To do**
+- [ ] List real warranties ending within 60 days.
+- [ ] Create the inspection task.
+- [ ] Fill the notice with real details, and print it.
+- [ ] **New, later:** save the notice and track the reply.
 
 **Done when**
 - Expiring works appear without manual searching.
@@ -317,9 +561,7 @@ There is no defect marking on models.
 
 Confirm real warranty periods and notice procedure with a block engineer.
 
----
-
-## 11. Rain-triggered inspections (`rain-inspections`) · Member 5
+### Rain-triggered inspections (`rain-inspections`)
 
 **Purpose:** check weak drains, ponds and roads around heavy rain.
 
@@ -329,20 +571,24 @@ Confirm real warranty periods and notice procedure with a block engineer.
 3. Assets are picked if rated Poor or Critical, flooded before, low-lying, or long unchecked.
 4. Staff complete a checklist before the rain.
 5. After the rain they record: flooded, blocked, damaged or fine.
+6. The result is kept in the asset's history and helps choose assets next time.
 
 **Tech:** Open-Meteo, scheduled job, simple rules.
 
-**Data:** `assets` (`low_lying`), `flood_events`, `tasks` (one per asset per alert date; the checklist inspection is linked before the rain, and `outcome` is recorded after), `panchayats.boundary` (optional; without it, use asset locations for the forecast).
+**Data:** `assets` (`low_lying`), `flood_events`, `tasks` (one per asset per alert date), `inspections`, `panchayats.boundary` (optional; without it, use asset locations for the forecast).
 
 **API:** `GET /api/rain-inspections/simulation`, `POST /api/rain-inspections/inspections`, `GET /api/rain-inspections/forecast` (planned)
+
+**To do**
+- [ ] Pick real assets for the simulation.
+- [ ] Save the checklist and the after-rain result.
+- [ ] Connect the forecast.
 
 **Done when**
 - A labelled **Simulate heavy rain** button creates checklists for the demo.
 - It is described as inspection planning, not flood prediction.
 
----
-
-## 12. Repair priority ranking (`repair-priority`) · Member 5
+### Repair priority ranking (`repair-priority`)
 
 **Purpose:** show what to repair first, and why.
 
@@ -351,6 +597,7 @@ Confirm real warranty periods and notice procedure with a block engineer.
 2. Give each factor a value from 0 to 100.
 3. Combine them with the weights below.
 4. Sort and show the reasons.
+5. **New:** also show the last repair date and any waiting repair request. These are for information and do not change the score.
 
 | Factor | Weight |
 | --- | --- |
@@ -363,45 +610,57 @@ Example: 75, 80, 40 and 60 give 30 + 20 + 8 + 9 = **67**.
 
 **Tech:** Python rules, no machine learning.
 
-**Data:** `assets`, `inspections`, `works`.
+**Data:** `assets`, `inspections`, `works`, `flood_events`.
 
 **API:** `GET /api/repair-priority/ranking`
+
+**To do**
+- [ ] Agree how each factor becomes a value from 0 to 100.
+- [ ] Work out the ranking from the database.
+- [ ] Show the factor values on the screen.
 
 **Done when**
 - Each rank shows its factor values.
 - Missing data is shown as missing, not guessed silently.
+- The same data always gives the same order.
 
 ---
 
-## 13. Officer dashboard (`dashboard`) · Member 3
+## 9. Build order
 
-**Purpose:** a quick view for district, block and panchayat officers.
+| Stage | Member 1 | Member 2 | Member 3 | Member 4 | Member 5 |
+| --- | --- | --- | --- | --- | --- |
+| **1. Base** | Change-row and photo helpers | Real nearby list | Map from the database | Collect road photos, start training | Agree priority values |
+| **2. Core** | Close a repair; database changes | Save inspections with photos | Save a new asset | Real scores and review | Real ranking and warranty list |
+| **3. Workflow** | Request approval; duplicate check | 200 m segments; routine tasks; repair requests | Officer approval; dashboard numbers | Before and after photos; reports | Warranty and rain tasks |
+| **4. Extras** | Old record linking | Offline sync | CSV upload; 3D from the database | Connect the AI model | Forecast; notice tracking |
 
-**Flow**
-1. After login, show counts by asset type and condition.
-2. Show alerts: doubtful evidence, warranties, rain, duplicates.
-3. Show recent inspections, work history and spending.
-4. Clicking a figure opens the matching list.
-
-**Tech:** React, simple charts, database queries.
-
-**Data:** all main tables, limited by role.
-
-**API:** `GET /api/dashboard/summary`
-
-**Done when**
-- Figures match the database.
-- Each role sees only its own area.
+**Who waits for whom**
+- Everyone can read and add rows now. Changing rows and uploading photos need Member 1's stage 1.
+- Member 4's real scores need Member 2's photo upload.
+- Member 2's routine tasks and repair requests need Member 1's database changes.
+- Member 5's tasks appear on Member 2's task list.
+- Member 3's dashboard needs data from everyone, so finish it last in stage 3.
 
 ---
 
-## Demo path (test this together)
+## 10. Demo path
 
-1. Log in as a panchayat officer.
-2. Add an asset on the map.
-3. Update it with a geotagged photo.
+Test this together:
+
+1. Log in as field staff and add an asset on the map.
+2. Log in as a panchayat officer and approve it.
+3. As field staff, inspect a road segment with a geotagged photo.
 4. Upload a reused photo and show it being flagged.
-5. Propose a repeated repair and show the warning.
-6. Show a warranty alert and draft a notice.
-7. Simulate heavy rain.
-8. Open the 3D map and the dashboard.
+5. Request a repair (**New**).
+6. As the officer, see the duplicate warning, then approve or reject the request.
+7. Take an after photo and close the work.
+8. Show a warranty alert and draft a notice.
+9. Simulate heavy rain.
+10. Open the 3D map, the priority list and the dashboard.
+
+## Questions for a real officer
+
+- Who can approve a repair, and is there a cost above which the block must approve?
+- Are the inspection intervals right for each asset type?
+- What is the usual warranty period, and who signs the notice?
