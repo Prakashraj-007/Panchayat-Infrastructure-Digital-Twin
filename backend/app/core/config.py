@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:4173"]
     database_url: str = ""
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
 
 
 settings = Settings()

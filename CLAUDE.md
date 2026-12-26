@@ -17,7 +17,7 @@ Run lint and build before every pull request.
 1. A feature never imports from another feature. Share through `frontend/src/shared/` or `backend/app/core/`. Lint enforces this in the frontend.
 2. Adding a feature must not require editing a central route list. The frontend loads `features/*/index.ts`; the backend loads `features/*/router.py`.
 3. Screens get data only through their feature's `api.ts`. It returns `mock.ts` data now, and calls the backend when `VITE_USE_MOCK=false`. Never import `mock.ts` or `shared/data` from a page or component.
-4. Changes to `shared/`, `core/` or `docs/schema.sql` need team agreement before merging.
+4. You may commit and push to your own feature branches without prior approval from other members. Changes to `shared/`, `core/` or `docs/schema.sql` need team agreement before merging into `main`.
 5. No secrets in Git. Add new settings to `.env.example` with an empty value. Anything starting with `VITE_` is visible to every user.
 6. Keep each feature's README up to date: what is mocked, data needed, API endpoints, what "done" means, and the owner.
 

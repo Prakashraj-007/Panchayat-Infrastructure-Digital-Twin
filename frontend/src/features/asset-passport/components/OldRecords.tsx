@@ -20,7 +20,7 @@ export function OldRecords({ passport, onError }: { passport: Passport; onError:
               <li key={r.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div>
                   <p className="font-semibold">{r.title}</p>
-                  <p className="text-sm text-muted">{r.source}. {formatDate(r.date)}.</p>
+                  <p className="text-sm text-muted">{r.source}.{r.date && ` ${formatDate(r.date)}.`}</p>
                 </div>
                 {!r.linked && <Button variant="secondary" onClick={() => link(r.id)}><Link2 size={16} aria-hidden /> Link</Button>}
               </li>

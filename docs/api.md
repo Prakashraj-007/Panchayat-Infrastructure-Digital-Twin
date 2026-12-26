@@ -14,7 +14,8 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
-| POST | `/api/auth/login` | Sign in | 501 |
+| POST | `/api/auth/login` | Sign in | Real |
+| GET | `/api/auth/me` | The signed-in user | Real |
 
 ## asset-map
 
@@ -27,9 +28,9 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-passport/assets` | Asset list | Example |
-| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Example |
-| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | 501 |
+| GET | `/api/asset-passport/assets` | Asset list | Real |
+| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
 | POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |
 

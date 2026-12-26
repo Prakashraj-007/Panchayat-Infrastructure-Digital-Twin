@@ -1,17 +1,16 @@
 # auth
 
-Login screen with a role switcher.
+Login screen. With `VITE_USE_MOCK=true` it is a role picker; with `false` it asks for email and password.
 
 **Owner:** Member 1
 
 ## What is mocked
 
-- The four roles and their descriptions.
-- Sign-in: the chosen role is stored in the browser and no password is checked.
+- Sample mode only: the role picker, which checks no password.
 
 ## Data needed
 
-- Supabase Auth users
+- Supabase Auth users (public sign-up off)
 - `profiles`: role, block and panchayat of each user
 
 ## API endpoints
@@ -19,7 +18,14 @@ Login screen with a role switcher.
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
-| POST | `/api/auth/login` | Sign in | 501 |
+| POST | `/api/auth/login` | Sign in | Real |
+| GET | `/api/auth/me` | The signed-in user | Real |
+
+## Not done yet
+
+- Only `/api/auth/me` requires sign-in. Other routers must add `Depends(current_user)`.
+- The token is not renewed. When it expires (one hour by default), the user must sign out and in again.
+- The area shown in the header is still the sample text in `shared/labels.ts`.
 
 ## Done means
 

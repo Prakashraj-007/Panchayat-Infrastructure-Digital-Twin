@@ -10,7 +10,7 @@ export function History({ passport }: { passport: Passport }) {
           {passport.works.map((w) => (
             <li key={w.id} className="py-3 first:pt-0 last:pb-0">
               <p className="font-semibold">{w.title}</p>
-              <p className="text-sm text-muted">{formatDate(w.startedOn)}. {formatRupees(w.cost)}. {w.contractor}.{w.status === 'open' && ' Still open.'}</p>
+              <p className="text-sm text-muted">{[w.startedOn ? formatDate(w.startedOn) : 'Not started', w.cost !== null && formatRupees(w.cost), w.contractor].filter(Boolean).join('. ')}.{w.status === 'open' && ' Still open.'}</p>
             </li>
           ))}
         </ul>

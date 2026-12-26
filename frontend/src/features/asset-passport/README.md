@@ -6,8 +6,8 @@ Asset list and passport: details, work history, old-record linking, repair entry
 
 ## What is mocked
 
-- Inspections, works and old records.
-- Adding a repair, closing a repair and linking a record are not saved.
+- With `VITE_USE_MOCK=true`, everything. With `false`, the list and passport come from the database.
+- Closing a repair and linking a record are not saved. Adding a repair is saved when `VITE_USE_MOCK=false`.
 
 ## Data needed
 
@@ -18,9 +18,9 @@ Asset list and passport: details, work history, old-record linking, repair entry
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-passport/assets` | Asset list | Example |
-| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Example |
-| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | 501 |
+| GET | `/api/asset-passport/assets` | Asset list | Real |
+| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
 | POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |
 

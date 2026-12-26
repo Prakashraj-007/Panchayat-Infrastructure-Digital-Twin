@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { roles } from './labels'
+import { getToken, setToken } from './session'
 import type { Asset, Role } from './types'
 
 interface RoleState {
@@ -11,16 +12,21 @@ const KEY = 'pidt.role'
 const RoleContext = createContext<RoleState>({ role: null, setRole: () => {} })
 
 function storedRole(): Role | null {
+  // With real sign-in, a role without a token is left over from sample mode.
+  if (import.meta.env.VITE_USE_MOCK === 'false' && !getToken()) return null
   const value = localStorage.getItem(KEY) as Role | null
   return value && roles.includes(value) ? value : null
 }
 
-/** Prototype only: the role changes what is shown. It does not protect any data. */
+/** The role only changes what is shown. The backend and database protect the data. */
 export function RoleProvider({ children }: { children: ReactNode }) {
   const [role, set] = useState<Role | null>(storedRole)
   const setRole = (next: Role | null) => {
     if (next) localStorage.setItem(KEY, next)
-    else localStorage.removeItem(KEY)
+    else {
+      localStorage.removeItem(KEY)
+      setToken(null)
+    }
     set(next)
   }
   return <RoleContext value={{ role, setRole }}>{children}</RoleContext>

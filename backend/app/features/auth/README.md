@@ -6,7 +6,7 @@ Login screen with a role switcher.
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- The role list is fixed text. Sign-in is real and uses Supabase Auth.
 
 ## Data needed
 
@@ -18,7 +18,8 @@ Login screen with a role switcher.
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/auth/roles` | Roles to choose from | Example |
-| POST | `/api/auth/login` | Sign in | 501 |
+| POST | `/api/auth/login` | Sign in | Real |
+| GET | `/api/auth/me` | The signed-in user | Real |
 
 ## Done means
 
