@@ -19,7 +19,7 @@ Asset list and passport: details, work history, old-record linking, repair entry
 |---|---|---|---|
 | GET | `/api/asset-passport/assets` | Asset list | Real |
 | GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
-| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | 501 |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a repair | 501 |
 | POST | `/api/asset-passport/assets/{asset_id}/old-records` | Link an old record | 501 |
 

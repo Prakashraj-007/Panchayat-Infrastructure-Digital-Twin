@@ -20,8 +20,8 @@ def get_passport(asset_id: str, db: Database = Depends(get_db)) -> Passport:
 
 
 @router.post("/assets/{asset_id}/repairs")
-def post_repair(asset_id: str, repair: NewRepair) -> Saved:
-    return service.add_repair(asset_id, repair)
+def post_repair(asset_id: str, repair: NewRepair, db: Database = Depends(get_db)) -> Saved:
+    return service.add_repair(db, asset_id, repair)
 
 
 @router.post("/repairs/{work_id}/close")

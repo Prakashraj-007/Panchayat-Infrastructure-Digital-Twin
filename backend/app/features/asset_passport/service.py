@@ -2,6 +2,8 @@
 
 from datetime import date, datetime, timedelta, timezone
 
+from fastapi import HTTPException
+
 from app.core.database import Database
 from app.core.errors import not_found, not_implemented
 from app.core.schemas import Saved
@@ -104,8 +106,22 @@ def get_passport(db: Database, asset_id: str) -> Passport:
     )
 
 
-def add_repair(asset_id: str, repair: NewRepair) -> Saved:
-    not_implemented("adding a repair")
+def add_repair(db: Database, asset_id: str, repair: NewRepair) -> Saved:
+    if db.user.role == "field":
+        raise HTTPException(403, "Only officers can add a repair.")
+    rows = db.select("assets", select="id", code=f"eq.{asset_id}")
+    if not rows:
+        not_found(f"asset {asset_id}")
+    db.insert("works", {
+        "asset_id": rows[0]["id"],
+        "title": repair.title,
+        "work_type": repair.kind,
+        "status": "in_progress",
+        "contractor": repair.contractor.strip() or None,
+        "cost": repair.cost,
+        "start_date": repair.started_on.isoformat(),
+    })
+    return Saved(saved=True)
 
 
 def close_repair(work_id: str) -> Saved:

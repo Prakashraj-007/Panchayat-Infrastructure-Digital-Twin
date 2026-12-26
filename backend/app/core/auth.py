@@ -47,10 +47,13 @@ def supabase_request(path: str, token: str | None = None, body: dict | None = No
     )
     try:
         with urlopen(request, timeout=15) as response:
-            return json.load(response)
+            answer = response.read()
+            return json.loads(answer) if answer else None  # a saved row comes back empty
     except HTTPError as error:
         if error.code == 429:
             raise HTTPException(429, "Too many attempts. Wait a minute and try again.") from error
+        if path.startswith("/rest/") and error.code in (400, 403, 409):
+            raise HTTPException(400, "The database did not accept this. Check what you entered.") from error
         if error.code in (400, 401, 403):
             raise HTTPException(401, "Sign in again.") from error
         raise HTTPException(503, "The sign-in service did not answer. Try again.") from error

@@ -23,7 +23,9 @@ export function PassportPage() {
   const [search, setSearch] = useSearchParams()
   const [error, setError] = useState('')
   const tab = search.get('tab') ?? 'details'
-  const result = useApi(id, () => getPassport(id))
+  // Counts saves, so the passport is loaded again after one.
+  const [version, setVersion] = useState(0)
+  const result = useApi(`${id}:${version}`, () => getPassport(id))
 
   return (
     <Loaded result={result}>
@@ -37,7 +39,7 @@ export function PassportPage() {
           {error && <ErrorMessage message={error} />}
           {tab === 'history' && <History passport={passport} />}
           {tab === 'old-records' && <OldRecords passport={passport} onError={setError} />}
-          {tab === 'repairs' && <Repairs passport={passport} onError={setError} />}
+          {tab === 'repairs' && <Repairs passport={passport} onError={setError} onSaved={() => { setError(''); setVersion((v) => v + 1) }} />}
           {!['history', 'old-records', 'repairs'].includes(tab) && <Details asset={passport.asset} />}
         </Page>
       )}

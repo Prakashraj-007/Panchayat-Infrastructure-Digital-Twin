@@ -21,6 +21,9 @@ class Database:
         """Filters use the Supabase REST form, for example `code="eq.KK-RJ-RD-01"`."""
         return supabase_request(f"/rest/v1/{table}?{urlencode(params)}", self._token)
 
+    def insert(self, table: str, row: dict) -> None:
+        supabase_request(f"/rest/v1/{table}", self._token, row)
+
     def select_all(self, *queries: tuple[str, dict[str, str]]) -> list[list[dict]]:
         """Run several `(table, params)` reads at the same time, which is much faster than one by one."""
         with ThreadPoolExecutor() as pool:

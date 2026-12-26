@@ -2,6 +2,8 @@ import datetime as dt
 from datetime import date
 from typing import Literal
 
+from pydantic import Field
+
 from app.core.schemas import ApiModel, Asset, Condition
 
 
@@ -55,13 +57,13 @@ class Passport(ApiModel):
 
 
 class NewRepair(ApiModel):
-    title: str
+    title: str = Field(min_length=1, max_length=200)
     kind: Literal[
         "construction", "repair", "maintenance", "resurfacing", "desilting", "painting", "electrical", "other"
     ]
     started_on: date
-    cost: int
-    contractor: str
+    cost: int = Field(ge=0, lt=10_000_000_000)
+    contractor: str = Field(max_length=200)
 
 
 class OldRecordLink(ApiModel):

@@ -7,7 +7,7 @@ import { addRepair, closeRepair, type NewRepair, type Passport } from '../api'
 /** The same list as works.work_type in docs/schema.sql. */
 const workTypes: NewRepair['kind'][] = ['construction', 'repair', 'maintenance', 'resurfacing', 'desilting', 'painting', 'electrical', 'other']
 
-export function Repairs({ passport, onError }: { passport: Passport; onError: (message: string) => void }) {
+export function Repairs({ passport, onError, onSaved }: { passport: Passport; onError: (message: string) => void; onSaved: () => void }) {
   const notSaved = useNotSaved()
   const open = passport.works.filter((w) => w.status === 'open')
   const failed = (e: Error) => onError(e.message)
@@ -21,7 +21,7 @@ export function Repairs({ passport, onError }: { passport: Passport; onError: (m
       startedOn: String(form.get('startedOn')),
       cost: Number(form.get('cost')),
       contractor: String(form.get('contractor')),
-    }).then(() => notSaved('The repair was not added.'), failed)
+    }).then((r) => (r.saved ? onSaved() : notSaved('The repair was not added.')), failed)
   }
 
   return (
