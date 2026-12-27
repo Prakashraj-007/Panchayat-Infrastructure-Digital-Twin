@@ -6,9 +6,8 @@ Turns a road photo into a draft report that staff confirm or edit.
 
 ## What is mocked
 
-- Every photo opens the same sample draft. No photo is uploaded or analysed.
-- The road image is a drawing.
-- Confirming and editing are not saved.
+- With `VITE_USE_MOCK=true`, everything: every photo opens the same sample draft, the road is a drawing and nothing is saved.
+- With `false`, photos, drafts and confirmed reports are saved. Only the AI is missing, so a draft starts with no defects. Staff add them by dragging a box on the photo, or by name only.
 
 ## Data needed
 
@@ -19,10 +18,11 @@ Turns a road photo into a draft report that staff confirm or edit.
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/photo-report/reports` | All reports | Example |
-| GET | `/api/photo-report/reports/{report_id}` | One report | Example |
-| POST | `/api/photo-report/drafts` | Photo to draft | 501 |
-| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | 501 |
+| GET | `/api/photo-report/roads` | Roads the user can report on | Works |
+| GET | `/api/photo-report/reports` | The newest 50 reports | Works |
+| GET | `/api/photo-report/reports/{report_id}` | One report | Works |
+| POST | `/api/photo-report/drafts` | Photo to draft | Works, without AI |
+| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | Works |
 
 ## Done means
 

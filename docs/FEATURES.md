@@ -54,7 +54,7 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 3 | Asset map | GPS position on the Add asset form | Asset list, saving a new asset |
 | 3 | 3D map | Nothing | Models use sample assets and standard sizes |
 | 3 | Dashboard | Nothing | All numbers |
-| 4 | Photo-to-report | Nothing | Photo upload, AI, saving |
+| 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
 | 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
 | 5 | Warranty watch | Nothing | List, tasks, notice |
 | 5 | Rain inspections | Nothing | Forecast, tasks, results |
@@ -510,14 +510,14 @@ Step-by-step guide: [docs/member-4](member-4/README.md).
 
 **Data:** `photos`, `ai_results` (the model's `detections` and `suggested`, plus staff `confirmed`, `confirmed_detections` and `notes`).
 
-**API:** `GET /api/photo-report/reports`, `GET /api/photo-report/reports/{id}`, `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
+**API:** `GET /api/photo-report/roads`, `GET /api/photo-report/reports`, `GET /api/photo-report/reports/{id}`, `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
 
 **Limits:** it cannot measure depth, exact size, hidden damage or repair cost. It works for roads only.
 
 **To do**
-- [ ] Upload a photo and save the report without AI first.
+- [x] Upload a photo and save the report without AI first.
 - [ ] Train and test the model, then connect it.
-- [ ] Mark defects on the photo and let staff correct them.
+- [x] Mark defects on the photo and let staff correct them.
 
 **Done when**
 - Accuracy is measured on photos the model has not seen, and reported honestly.

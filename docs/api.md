@@ -55,10 +55,11 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/photo-report/reports` | All reports | Example |
-| GET | `/api/photo-report/reports/{report_id}` | One report | Example |
-| POST | `/api/photo-report/drafts` | Photo to draft | 501 |
-| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | 501 |
+| GET | `/api/photo-report/roads` | Roads the user can report on | Works |
+| GET | `/api/photo-report/reports` | The newest 50 reports | Works |
+| GET | `/api/photo-report/reports/{report_id}` | One report | Works |
+| POST | `/api/photo-report/drafts` | Photo to draft | Works, without AI |
+| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | Works |
 
 ## evidence-score
 

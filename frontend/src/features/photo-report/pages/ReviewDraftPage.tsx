@@ -1,68 +1,82 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { RoadPicture } from '@/shared/components/RoadPicture'
 import { useNotSaved } from '@/shared/components/Toast'
-import { Button, ButtonLink, ConditionBadge, ErrorMessage, Facts, Field, Input, Loaded, Page, Panel, SampleNote, Select, TextArea } from '@/shared/components/ui'
+import { ActionError, Button, ButtonLink, ConditionBadge, Facts, Field, Loaded, Page, Panel, SampleNote, Select, TextArea } from '@/shared/components/ui'
 import { formatDate } from '@/shared/format'
 import { useApi } from '@/shared/hooks/useApi'
 import { conditionLabel, conditions } from '@/shared/labels'
 import { paths } from '@/shared/paths'
 import type { Condition } from '@/shared/types'
-import { confirmReport, getReport, type DraftReport } from '../api'
+import { confirmReport, getReport, usesSampleData, type Box, type DefectKind, type Report } from '../api'
+import { DefectList } from '../components/DefectList'
+import { MarkedPhoto } from '../components/MarkedPhoto'
 
 export function ReviewDraftPage() {
   const { id = '' } = useParams()
-  return <Loaded result={useApi(id, () => getReport(id))}>{(report) => <Review key={report.id} initial={report} />}</Loaded>
+  return <Loaded result={useApi(id, () => getReport(id))}>{(report) => <Review key={report.id} report={report} />}</Loaded>
 }
 
-function Review({ initial }: { initial: DraftReport }) {
-  const [report, setReport] = useState(initial)
-  const [editing, setEditing] = useState(false)
+function Review({ report }: { report: Report }) {
+  const [defects, setDefects] = useState(report.defects)
+  const [marking, setMarking] = useState<DefectKind | null>(null)
+  const [condition, setCondition] = useState<Condition | ''>(report.condition ?? '')
+  const [notes, setNotes] = useState(report.notes)
+  const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const notSaved = useNotSaved()
   const navigate = useNavigate()
-  const set = (key: keyof DraftReport) => (e: { target: { value: string } }) => setReport({ ...report, [key]: e.target.value })
+  const isDraft = report.status === 'draft'
+
+  function addMarked(box: Box) {
+    if (!marking) return
+    setDefects([...defects, { kind: marking, confidence: null, box }])
+    setMarking(null)
+  }
 
   function confirm() {
-    confirmReport(report).then(() => {
-      notSaved('The report is still a draft.')
-      navigate(paths.photoReport)
-    }, (e: Error) => setError(e.message))
+    if (!condition) return
+    setSending(true)
+    setError('')
+    confirmReport(report.id, { defects, condition, notes }).then(
+      ({ saved }) => {
+        if (saved) return navigate(paths.photoReport)
+        notSaved('The report is still a draft.')
+        setSending(false)
+      },
+      (e: Error) => {
+        setError(e.message)
+        setSending(false)
+      },
+    )
   }
 
   return (
-    <Page title={`Report ${report.id}`} intro={report.road} actions={<ButtonLink variant="secondary" to={paths.photoReport}>All reports</ButtonLink>}>
+    <Page title={report.road} intro={`Photo report, ${formatDate(report.takenOn)}`} actions={<ButtonLink variant="secondary" to={paths.photoReport}>All reports</ButtonLink>}>
       <div className="grid gap-6 lg:grid-cols-2">
-        <figure className="space-y-2">
-          <RoadPicture damaged className="w-full rounded-lg" />
-          <figcaption className="text-sm text-muted">Drawing in place of the photo, {formatDate(report.takenOn)}.</figcaption>
-        </figure>
-        <Panel title={report.status === 'draft' ? 'Draft, not yet checked' : 'Confirmed report'} className="space-y-4">
-          {editing ? (
-            <div className="space-y-4">
-              <Field label="Defect"><Input value={report.defect} onChange={set('defect')} /></Field>
-              <Field label="Severity">
-                <Select value={report.severity} onChange={(e) => setReport({ ...report, severity: e.target.value as Condition })}>
+        <MarkedPhoto report={report} defects={defects} marking={marking} onMark={addMarked} onCancel={() => setMarking(null)} />
+        <Panel title={isDraft ? 'Draft, not yet checked' : 'Confirmed report'} className="space-y-4">
+          {isDraft ? (
+            <>
+              {report.found.length > 0 && <SampleNote>The AI marks and condition are only a suggestion. Correct them before you confirm.</SampleNote>}
+              <DefectList defects={defects} onChange={setDefects} onMark={report.photoUrl || usesSampleData ? setMarking : undefined} />
+              <Field label="Condition">
+                <Select required value={condition} onChange={(e) => setCondition(e.target.value as Condition)}>
+                  <option value="" disabled>Choose the condition</option>
                   {conditions.map((c) => <option key={c} value={c}>{conditionLabel[c]}</option>)}
                 </Select>
               </Field>
-              <Field label="Position"><Input value={report.position} onChange={set('position')} /></Field>
-              <Field label="Description"><TextArea value={report.description} onChange={set('description')} /></Field>
-            </div>
+              <Field label="Note (optional)"><TextArea maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+              <ActionError message={error} />
+              <Button className="w-full" disabled={!condition || sending} onClick={confirm}>{sending ? 'Confirming…' : 'Confirm report'}</Button>
+            </>
           ) : (
             <>
-              <Facts items={[['Defect', report.defect], ['Severity', <ConditionBadge key="s" condition={report.severity} />], ['Position', report.position]]} />
-              <p>{report.description}</p>
+              <Facts items={[['Condition', report.condition ? <ConditionBadge key="c" condition={report.condition} /> : 'Not decided'], ['Road ID', report.assetId]]} />
+              <DefectList defects={report.defects} />
+              {report.notes && <p className="whitespace-pre-line">{report.notes}</p>}
             </>
           )}
-          {error && <ErrorMessage message={error} />}
-          {report.status === 'draft' && (
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={confirm}>Confirm report</Button>
-              <Button variant="secondary" onClick={() => setEditing(!editing)}>{editing ? 'Done editing' : 'Edit'}</Button>
-            </div>
-          )}
-          <SampleNote>The draft text is a sample. A staff member must check every real draft.</SampleNote>
+          {usesSampleData && <SampleNote>Sample data. Nothing you change here is saved.</SampleNote>}
         </Panel>
       </div>
     </Page>
