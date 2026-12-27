@@ -76,6 +76,7 @@ class NewRepair(ApiModel):
     started_on: date
     cost: int = Field(ge=0, lt=10_000_000_000)
     contractor: str = Field(max_length=200)
+    reason: str = Field(default="", max_length=1000)  # needed only when the duplicate check finds something
 
 
 class CloseRepair(ApiModel):

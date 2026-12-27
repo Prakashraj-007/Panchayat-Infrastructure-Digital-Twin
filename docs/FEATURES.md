@@ -239,7 +239,7 @@ A block officer can approve when the panchayat officer is unavailable.
 
 **To do**
 - [x] Ask for the asset and the work type.
-- [x] Do the real check in the database.
+- [x] Do the real check in the database. It also runs in Add repair and when approving a request.
 - [x] Save the officer's reason.
 - [ ] Choose the place on the map.
 
@@ -256,10 +256,36 @@ A block officer can approve when the panchayat officer is unavailable.
 **To do**
 - [x] Helper to **change** rows: `db.update(...)`.
 - [x] Helpers to upload and open photos: `save_photo` in `core/photos.py` and `db.file_links(...)`.
-- [ ] Add a safe way to run daily jobs. Members 2 and 5 need it.
+- [x] A safe way to run daily jobs, for Members 2 and 5. See [Daily jobs](#daily-jobs).
+- [ ] Run the jobs every morning on the computer that hosts the backend.
 - [x] Database changes for the new workflow, with tests.
 - [x] Database functions for the duplicate check, approving requests and staff names. An older database needs `docs/schema_update_2.sql`, run once.
 - [ ] Later: the `notices` table.
+
+#### Daily jobs
+
+`python -m app.jobs` in `backend/`, with `.venv` active, runs every job once. It needs `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
+
+To add a job, create `jobs.py` in your backend feature folder. There is no list to edit.
+
+```python
+from datetime import date
+
+from app.core.server import ServerDatabase
+
+
+def run_daily(db: ServerDatabase, today: date) -> str:
+    added = 0
+    for asset in db.select("assets", select="id", active="is.true", low_lying="is.true"):
+        added += db.insert_new("tasks", {
+            "asset_id": asset["id"], "kind": "rain", "alert_date": today.isoformat(), "reason": "Heavy rain expected",
+        })
+    return f"{added} tasks added"
+```
+
+- `db` sees **every** panchayat and skips the access rules. Never use `ServerDatabase` in a `router.py` or `service.py`.
+- Use `insert_new`, so running the job twice adds nothing twice.
+- If one job fails, the others still run.
 
 #### Database changes needed
 
@@ -466,6 +492,8 @@ There is no defect marking on models.
 
 ## 7. Member 4: Photo-to-report, Evidence score
 
+Step-by-step guide: [docs/member-4](member-4/README.md).
+
 ### AI photo-to-report (`photo-report`)
 
 **Purpose:** turn one road photo into a draft inspection report.
@@ -641,7 +669,7 @@ Example: 75, 80, 40 and 60 give 30 + 20 + 8 + 9 = **67**.
 | **4. Extras** | Old record linking | Offline sync | CSV upload; 3D from the database | Connect the AI model | Forecast; notice tracking |
 
 **Who waits for whom**
-- Everyone can read, add and change rows, and upload photos, now.
+- Everyone can read, add and change rows, upload photos and add a daily job now.
 - Member 4's real scores need Member 2's photo upload.
 - Member 5's tasks appear on Member 2's task list.
 - Member 3's dashboard needs data from everyone, so finish it last in stage 3.

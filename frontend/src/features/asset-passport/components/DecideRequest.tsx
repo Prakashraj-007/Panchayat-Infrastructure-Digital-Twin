@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { OverlapList } from '@/shared/components/OverlapList'
-import { ActionError, Button, Field, Input, Loaded, Select, TextArea } from '@/shared/components/ui'
+import { ActionError, Button, Field, Input, Select, TextArea } from '@/shared/components/ui'
 import { daysFromToday } from '@/shared/format'
 import { useApi } from '@/shared/hooks/useApi'
 import { workKindLabel, workKinds } from '@/shared/labels'
 import type { WorkKind } from '@/shared/types'
 import { approveRequest, getRequestOverlaps, rejectRequest, type RepairRequest } from '../api'
+import { OverlapCheck } from './OverlapCheck'
 import { useSave } from './useSave'
 
 export function DecideRequest({ request, onSaved }: { request: RepairRequest; onSaved: () => void }) {
@@ -14,7 +14,6 @@ export function DecideRequest({ request, onSaved }: { request: RepairRequest; on
   const [startsOn, setStartsOn] = useState(daysFromToday(0))
   // The warnings depend on the type of work and the date, so they are looked up again when either changes.
   const result = useApi(`${request.id}:${kind}:${startsOn}`, () => getRequestOverlaps(request.id, kind, startsOn))
-  const repeats = !!result.data?.length
 
   function approve(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -51,13 +50,7 @@ export function DecideRequest({ request, onSaved }: { request: RepairRequest; on
           <Field label="Estimated cost (₹)"><Input name="cost" type="number" min={0} step={1} required inputMode="numeric" /></Field>
           <Field label="Contractor"><Input name="contractor" maxLength={200} /></Field>
         </div>
-        <div className="rounded-md border border-line bg-white p-4">
-          <p className="mb-3 font-semibold">Duplicate work and warranty check</p>
-          <Loaded result={result}>
-            {(overlaps) => (overlaps.length ? <OverlapList overlaps={overlaps} /> : <p className="text-muted">Nothing found.</p>)}
-          </Loaded>
-        </div>
-        {repeats && <Field label="Why is this work still needed?"><TextArea name="reason" required maxLength={1000} /></Field>}
+        <OverlapCheck result={result} />
         <Button type="submit" disabled={busy || !result.data}>Approve repair</Button>
       </form>
       <form onSubmit={reject} className="space-y-4 rounded-md bg-paper p-4">

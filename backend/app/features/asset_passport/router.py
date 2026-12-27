@@ -26,6 +26,13 @@ def get_passport(asset_id: str, db: Database = Depends(get_db)) -> Passport:
     return service.get_passport(db, asset_id)
 
 
+@router.get("/assets/{asset_id}/overlaps")
+def get_asset_overlaps(
+    asset_id: str, kind: WorkKind, starts_on: date = Query(alias="startsOn"), db: Database = Depends(get_db),
+) -> list[Overlap]:
+    return service.asset_overlaps(db, asset_id, kind, starts_on)
+
+
 @router.post("/assets/{asset_id}/repairs")
 def post_repair(asset_id: str, repair: NewRepair, db: Database = Depends(get_db)) -> Saved:
     return service.add_repair(db, asset_id, repair)

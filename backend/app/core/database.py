@@ -18,12 +18,16 @@ class Database:
         self.user = user
         self._token = token
 
+    def _send(self, path: str, body: dict | bytes | None = None, method: str | None = None,
+              headers: dict[str, str] | None = None):
+        return supabase_request(path, self._token, body, method, headers)
+
     def select(self, table: str, **params: str) -> list[dict]:
         """Filters use the Supabase REST form, for example `code="eq.KK-RJ-RD-01"`."""
-        return supabase_request(f"/rest/v1/{table}?{urlencode(params)}", self._token)
+        return self._send(f"/rest/v1/{table}?{urlencode(params)}")
 
     def insert(self, table: str, row: dict) -> None:
-        supabase_request(f"/rest/v1/{table}", self._token, row)
+        self._send(f"/rest/v1/{table}", row)
 
     def update(self, table: str, changes: dict, **filters: str) -> list[dict]:
         """Change the rows that match the filters, and return them.
@@ -34,26 +38,26 @@ class Database:
         """
         if not filters:
             raise ValueError("update() needs a filter, or it would change every row")
-        return supabase_request(
-            f"/rest/v1/{table}?{urlencode(filters)}", self._token, changes, "PATCH", {"Prefer": "return=representation"}
+        return self._send(
+            f"/rest/v1/{table}?{urlencode(filters)}", changes, "PATCH", {"Prefer": "return=representation"}
         )
 
     def call(self, function: str, **arguments):
         """Run a database function."""
-        return supabase_request(f"/rest/v1/rpc/{function}", self._token, arguments)
+        return self._send(f"/rest/v1/rpc/{function}", arguments)
 
     def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> None:
         """Store a new file. An existing file is never replaced."""
-        supabase_request(
-            f"/storage/v1/object/{bucket}/{quote(path)}", self._token, data, headers={"Content-Type": content_type}
+        self._send(
+            f"/storage/v1/object/{bucket}/{quote(path)}", data, headers={"Content-Type": content_type}
         )
 
     def file_links(self, bucket: str, paths: list[str], seconds: int = 3600) -> dict[str, str]:
         """Links that open private files for a limited time. A file that cannot be opened is left out."""
         if not paths:
             return {}
-        answer = supabase_request(
-            f"/storage/v1/object/sign/{bucket}", self._token, {"expiresIn": seconds, "paths": paths}
+        answer = self._send(
+            f"/storage/v1/object/sign/{bucket}", {"expiresIn": seconds, "paths": paths}
         )
         base = settings.supabase_url.rstrip("/") + "/storage/v1"
         return {item["path"]: base + item["signedURL"] for item in answer if item.get("signedURL")}

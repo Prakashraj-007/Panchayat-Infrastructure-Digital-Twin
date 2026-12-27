@@ -20,7 +20,8 @@ Asset list and passport: details, work history, old-record linking, repair entry
 |---|---|---|---|
 | GET | `/api/asset-passport/assets` | Asset list | Real |
 | GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
-| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
+| GET | `/api/asset-passport/assets/{asset_id}/overlaps` | Duplicate and warranty warnings before adding a repair | Real |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair; needs a reason if there are warnings | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/start` | Mark an approved repair as started | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/photos` | Add a before or after photo (form upload) | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a checked repair | Real |
