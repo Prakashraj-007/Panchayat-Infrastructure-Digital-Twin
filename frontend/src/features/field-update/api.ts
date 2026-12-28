@@ -24,7 +24,9 @@ export interface UpdateForm {
 export interface FieldUpdate {
   assetId: string
   condition: Condition
+  checklist: Record<string, boolean>
   notes: string
+  capturedAt: string
 }
 
 export const getNearby = (lat: number, lng: number, limit = 20) => {

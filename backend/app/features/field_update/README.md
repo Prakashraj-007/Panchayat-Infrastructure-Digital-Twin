@@ -7,8 +7,8 @@ Nearby assets, photo, checklist and offline status for field staff.
 ## What is mocked
 
 - `GET /api/field-update/forms/{asset_id}` returns fixed example data.
-- `POST /api/field-update/updates` returns `501` and saves nothing.
 - `GET /api/field-update/nearby` is real and uses the `nearby_assets` database function.
+- `POST /api/field-update/updates` is real and adds a new row to `inspections` (without a photo yet).
 
 ## Data needed
 
@@ -22,7 +22,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 |---|---|---|---|
 | GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user | Real |
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
-| POST | `/api/field-update/updates` | Send an update | 501 |
+| POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
 
 ## Done means
 

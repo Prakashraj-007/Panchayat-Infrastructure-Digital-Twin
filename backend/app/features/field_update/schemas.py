@@ -1,3 +1,7 @@
+from datetime import datetime
+
+from pydantic import Field
+
 from app.core.schemas import ApiModel, Asset, AssetType, Condition
 
 
@@ -21,6 +25,8 @@ class UpdateForm(ApiModel):
 
 
 class FieldUpdate(ApiModel):
-    asset_id: str
+    asset_id: str = Field(min_length=1, max_length=100)
     condition: Condition
-    notes: str
+    checklist: dict[str, bool] = Field(default_factory=dict)
+    notes: str = Field(default="", max_length=2000)
+    captured_at: datetime | None = None

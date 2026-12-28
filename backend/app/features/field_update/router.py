@@ -24,5 +24,5 @@ def get_form(asset_id: str) -> UpdateForm:
 
 
 @router.post("/updates")
-def post_update(update: FieldUpdate) -> Saved:
-    return service.save_update(update)
+def post_update(update: FieldUpdate, db: Database = Depends(get_db)) -> Saved:
+    return service.save_update(db, update)
