@@ -6,18 +6,21 @@ Nearby assets, photo, checklist and offline status for field staff.
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- `GET /api/field-update/forms/{asset_id}` returns fixed example data.
+- `POST /api/field-update/updates` returns `501` and saves nothing.
+- `GET /api/field-update/nearby` is real and uses the `nearby_assets` database function.
 
 ## Data needed
 
 - `assets`, `inspections`, `photos`
+- Database function `nearby_assets` (`docs/schema.sql`)
 - Supabase Storage for photos
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/field-update/nearby` | Assets near the user (will need `lat` and `lng`) | Example |
+| GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user | Real |
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
 | POST | `/api/field-update/updates` | Send an update | 501 |
 

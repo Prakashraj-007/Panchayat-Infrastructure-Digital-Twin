@@ -6,20 +6,21 @@ Nearby assets, photo, checklist and offline status for field staff.
 
 ## What is mocked
 
-- Nearby assets and distances are fixed. They ignore the phone's position.
+- The nearby list uses real GPS and the `nearby_assets` database function when `VITE_USE_MOCK=false`.
 - The count of waiting updates. Only the online or offline state is real.
 - Photos stay in the browser. "Send update" saves nothing.
 
 ## Data needed
 
 - `assets`, `inspections`, `photos`
+- Database function `nearby_assets` (`docs/schema.sql`)
 - Supabase Storage for photos
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/field-update/nearby` | Assets near the user (will need `lat` and `lng`) | Example |
+| GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user | Real |
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
 | POST | `/api/field-update/updates` | Send an update | 501 |
 
