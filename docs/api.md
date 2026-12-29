@@ -117,4 +117,5 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/dashboard/summary?role={role}` | Everything on the dashboard | Example |
+| GET | `/api/dashboard/summary` | Everything on the dashboard, for the signed-in user | Real |
+| GET | `/api/dashboard/lists/{kind}` | The records behind one number | Real |

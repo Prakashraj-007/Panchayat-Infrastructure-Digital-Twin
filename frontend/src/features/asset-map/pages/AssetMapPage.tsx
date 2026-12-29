@@ -1,5 +1,6 @@
 import { Plus, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Button, ButtonLink, cx, Loaded } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { ConditionKey } from '@/shared/map/ConditionKey'
@@ -17,9 +18,10 @@ export function AssetMapPage() {
 }
 
 function AssetMap({ assets: loaded }: { assets: MapAsset[] }) {
+  const [params] = useSearchParams() // the dashboard opens this map with ?waiting=1
   const [approved, setApproved] = useState<string[]>([])
   const assets = useMemo(() => loaded.map((a) => (approved.includes(a.id) ? { ...a, verified: true } : a)), [loaded, approved])
-  const [filters, setFilters] = useState(noFilters)
+  const [filters, setFilters] = useState({ ...noFilters, waiting: params.get('waiting') === '1' })
   const [selected, setSelected] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const extra = useExtraLayers()

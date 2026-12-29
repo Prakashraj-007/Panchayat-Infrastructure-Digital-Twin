@@ -16,29 +16,18 @@ INDIA = timezone(timedelta(hours=5, minutes=30))
 TYPE_CODES: dict[AssetType, str] = {
     "road": "RD", "tank": "OT", "drain": "DR", "building": "BL", "pond": "PD", "streetlight": "SL",
 }
-PAGE = 1000  # Supabase returns at most this many rows for one request
-
-
-def _every_row(db: Database, table: str, **params: str) -> list[dict]:
-    """All rows, page by page. `params` needs an `order` on unique values, so no row is missed."""
-    rows: list[dict] = []
-    while True:
-        page = db.select(table, **params, limit=str(PAGE), offset=str(len(rows)))
-        rows += page
-        if len(page) < PAGE:
-            return rows
 
 
 def list_assets(db: Database) -> list[MapAsset]:
     """The database returns only the assets this user may see."""
-    rows = _every_row(
-        db, "assets_geo", select="id,code,name,type,condition,panchayat_id,verified,geojson",
+    rows = db.select_every(
+        "assets_geo", select="id,code,name,type,condition,panchayat_id,verified,geojson",
         active="is.true", order="code",
     )
-    panchayats = {p["id"]: p for p in _every_row(db, "panchayats", select="id,name,block", order="id")}
+    panchayats = {p["id"]: p for p in db.select_every("panchayats", select="id,name,block", order="id")}
     inspected: dict[str, date] = {}
-    for i in _every_row(
-        db, "inspections", select="asset_id,captured_at", future_dated="is.false", order="captured_at,id",
+    for i in db.select_every(
+        "inspections", select="asset_id,captured_at", future_dated="is.false", order="captured_at,id",
     ):
         inspected[i["asset_id"]] = datetime.fromisoformat(i["captured_at"]).astimezone(INDIA).date()
     assets = []
@@ -56,7 +45,7 @@ def list_assets(db: Database) -> list[MapAsset]:
 def list_panchayats(db: Database) -> list[Panchayat]:
     """The panchayats this user may add assets to. The database checks this again when saving."""
     user = db.user
-    rows = _every_row(db, "panchayats", select="id,name,block", order="name,id")
+    rows = db.select_every("panchayats", select="id,name,block", order="name,id")
     return [
         Panchayat(**p) for p in rows
         if user.role == "district"

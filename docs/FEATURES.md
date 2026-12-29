@@ -51,9 +51,9 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 1 | Duplicate alerts | Everything | Choosing the place on the map |
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
-| 3 | Asset map | GPS position on the Add asset form | Asset list, saving a new asset |
+| 3 | Asset map | Asset list, adding an asset, officer approval | Photos on the form, CSV upload |
 | 3 | 3D map | Nothing | Models use sample assets and standard sizes |
-| 3 | Dashboard | Nothing | All numbers |
+| 3 | Dashboard | All numbers and their lists | Payment records, late works |
 | 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
 | 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
 | 5 | Warranty watch | Nothing | List, tasks, notice |
@@ -481,9 +481,9 @@ There is no defect marking on models.
 **API:** `GET /api/dashboard/summary`
 
 **To do**
-- [ ] Take the role from the signed-in user, not from the address.
-- [ ] Count from the database.
-- [ ] **New:** overdue inspections and waiting requests.
+- [x] Take the role from the signed-in user, not from the address.
+- [x] Count from the database.
+- [x] **New:** overdue inspections and waiting requests.
 
 **Done when**
 - Figures match the database and the list they open.

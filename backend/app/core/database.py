@@ -13,6 +13,9 @@ from app.core.auth import CurrentUser, bearer, current_user, supabase_request
 from app.core.config import settings
 
 
+PAGE = 1000  # Supabase returns at most this many rows for one request
+
+
 class Database:
     def __init__(self, user: CurrentUser, token: str):
         self.user = user
@@ -25,6 +28,15 @@ class Database:
     def select(self, table: str, **params: str) -> list[dict]:
         """Filters use the Supabase REST form, for example `code="eq.KK-RJ-RD-01"`."""
         return self._send(f"/rest/v1/{table}?{urlencode(params)}")
+
+    def select_every(self, table: str, **params: str) -> list[dict]:
+        """All rows, page by page. `params` needs an `order` that ends in a unique column, so no row is missed."""
+        rows: list[dict] = []
+        while True:
+            page = self.select(table, **params, limit=str(PAGE), offset=str(len(rows)))
+            rows += page
+            if len(page) < PAGE:
+                return rows
 
     def insert(self, table: str, row: dict) -> None:
         self._send(f"/rest/v1/{table}", row)

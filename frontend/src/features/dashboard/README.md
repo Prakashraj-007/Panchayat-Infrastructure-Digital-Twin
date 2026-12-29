@@ -6,19 +6,22 @@ Counts, alerts, expenditure and role-based views.
 
 ## What is mocked
 
-- Counts and alerts are worked out from the sample assets.
-- Monthly expenditure is invented and does not match the sample works.
+- With sample data, counts come from the sample assets and spending is invented.
+- Cost of completed works stands in for expenditure, because the database has no payment records.
+- Tasks and doubtful photos stay at 0 until Members 2, 4 and 5 save them. Late works are not shown, because works have no planned end date.
 
 ## Data needed
 
-- `assets`, `works`, `panchayats`, `blocks`
+- `assets`, `panchayats`, `inspections`, `works`, `tasks`, `photos`, `repair_requests`
+- Database function `open_work_overlaps`
 - Dated payment records for expenditure
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/dashboard/summary?role={role}` | Everything on the dashboard | Example |
+| GET | `/api/dashboard/summary` | Everything on the dashboard, for the signed-in user | Real |
+| GET | `/api/dashboard/lists/{kind}` | The records behind one number | Real |
 
 ## Done means
 
