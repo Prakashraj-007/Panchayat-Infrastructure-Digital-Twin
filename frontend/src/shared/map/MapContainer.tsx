@@ -3,8 +3,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cx } from '../components/ui'
-import { assetTypeIcon, assetTypeLabel, conditionColor, conditionLabel, conditions } from '../labels'
-import type { Asset, LngLat, MapLayer } from '../types'
+import { assetTypeIcon, assetTypeLabel, conditionColor, conditionLabel, conditions, notInspectedColor } from '../labels'
+import type { LngLat, MapLayer, MapPin } from '../types'
 
 setWorkerUrl(workerUrl)
 
@@ -33,14 +33,14 @@ export interface MapView {
 }
 export const nagercoil: MapView = { center: [77.42, 8.178], zoom: 10.6 }
 
-interface Props {
-  pins?: Asset[]
+interface Props<P extends MapPin> {
+  pins?: P[]
   layers?: MapLayer[]
   selectedId?: string
   view?: MapView
   /** Zoom to these points when the map opens and when they change. */
   fitTo?: LngLat[]
-  onPinClick?: (asset: Asset) => void
+  onPinClick?: (asset: P) => void
   onLayerClick?: (layerId: string, properties: Record<string, unknown>) => void
   onMapClick?: (position: LngLat) => void
   /** For custom layers such as 3D models. Return a cleanup function. */
@@ -50,7 +50,7 @@ interface Props {
 }
 
 /** The one map used by every feature. Pass stable (memoised) arrays for layers and fitTo. */
-export function MapContainer({ pins, layers, selectedId, view = nagercoil, fitTo, onPinClick, onLayerClick, onMapClick, onReady, className, children }: Props) {
+export function MapContainer<P extends MapPin>({ pins, layers, selectedId, view = nagercoil, fitTo, onPinClick, onLayerClick, onMapClick, onReady, className, children }: Props<P>) {
   const holder = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [failed, setFailed] = useState(false)
@@ -126,7 +126,7 @@ export function MapContainer({ pins, layers, selectedId, view = nagercoil, fitTo
   )
 }
 
-function Pin({ map, asset, selected, onClick }: { map: MapLibreMap; asset: Asset; selected: boolean; onClick?: (asset: Asset) => void }) {
+function Pin<P extends MapPin>({ map, asset, selected, onClick }: { map: MapLibreMap; asset: P; selected: boolean; onClick?: (asset: P) => void }) {
   const [element] = useState(() => document.createElement('div'))
   const marker = useRef<Marker | null>(null)
   const { lng, lat } = asset
@@ -143,14 +143,14 @@ function Pin({ map, asset, selected, onClick }: { map: MapLibreMap; asset: Asset
 
   useEffect(() => {
     // Where pins overlap, the worst condition stays on top.
-    if (marker.current) marker.current.getElement().style.zIndex = String(selected ? 9 : conditions.indexOf(asset.condition))
+    if (marker.current) marker.current.getElement().style.zIndex = String(selected ? 9 : asset.condition ? conditions.indexOf(asset.condition) + 1 : 0)
   }, [selected, asset.condition])
 
   const Icon = assetTypeIcon[asset.type]
   return createPortal(
     <button
       type="button"
-      aria-label={`${asset.name}, ${assetTypeLabel[asset.type]}, ${conditionLabel[asset.condition]}`}
+      aria-label={`${asset.name}, ${assetTypeLabel[asset.type]}, ${asset.condition ? conditionLabel[asset.condition] : 'Not inspected'}`}
       aria-pressed={selected}
       title={asset.name}
       onClick={(e) => {
@@ -158,7 +158,7 @@ function Pin({ map, asset, selected, onClick }: { map: MapLibreMap; asset: Asset
         onClick?.(asset)
       }}
       className={cx('grid place-items-center rounded-full border-2 border-white shadow-md transition-transform hover:scale-110', selected ? 'size-10 ring-3 ring-ink' : 'size-8')}
-      style={{ background: conditionColor[asset.condition], color: asset.condition === 'fair' ? '#14262a' : '#fff' }}
+      style={{ background: asset.condition ? conditionColor[asset.condition] : notInspectedColor, color: asset.condition === 'fair' ? '#14262a' : '#fff' }}
     >
       <Icon size={16} strokeWidth={2.5} aria-hidden />
     </button>,

@@ -6,18 +6,20 @@
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- Nothing. Photos on the form and CSV upload are not built yet.
 
 ## Data needed
 
-- `assets`, `panchayats`
+- `assets_geo`, `panchayats`, `inspections`
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-map/assets` | All assets | Example |
-| POST | `/api/asset-map/assets` | Add an asset | 501 |
+| GET | `/api/asset-map/assets` | All assets the user may see | Real |
+| GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
+| POST | `/api/asset-map/assets` | Add an asset | Real |
+| POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
 
 ## Done means
 

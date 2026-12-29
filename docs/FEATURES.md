@@ -413,13 +413,14 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
 
-**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify` (planned), `POST /api/asset-map/import` (planned)
+**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import` (planned)
 
 **To do**
-- [ ] Load assets from the database, including those with no condition yet.
-- [ ] Save a new asset, with line and area drawing.
-- [ ] Officer approval of unverified assets.
-- [ ] **New:** inspection interval and photos on the form.
+- [x] Load assets from the database, including those with no condition yet.
+- [x] Save a new asset, with line and area drawing.
+- [x] Officer approval of unverified assets.
+- [x] **New:** inspection interval on the form.
+- [ ] **New:** photos on the form.
 - [ ] **New:** CSV upload.
 
 **Done when**
