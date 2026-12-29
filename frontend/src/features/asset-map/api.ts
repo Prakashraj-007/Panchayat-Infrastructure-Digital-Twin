@@ -13,6 +13,13 @@ export interface MapAsset extends Pick<Asset, 'id' | 'name' | 'type' | 'block' |
   verified: boolean
 }
 
+export interface ImportResult {
+  /** `row` is the number a spreadsheet shows. A good row has no problems. */
+  rows: { row: number; name: string; problems: string[] }[]
+  /** 0 while only checking. */
+  saved: number
+}
+
 export interface Panchayat {
   id: string
   name: string
@@ -42,3 +49,13 @@ export const addAsset = (asset: NewAsset) =>
   api.post<NewAssetSaved>('/asset-map/assets', asset, () => ({ saved: false, id: '', verified: false }))
 export const approveAsset = (id: string) =>
   api.post<{ saved: boolean }>(`/asset-map/assets/${encodeURIComponent(id)}/verify`, {}, () => ({ saved: false }))
+
+export const usesSampleData = import.meta.env.VITE_USE_MOCK !== 'false'
+
+/** Checks the file. With `save`, the good rows are saved as well. */
+export function importAssets(file: File, save: boolean) {
+  const form = new FormData()
+  form.set('file', file)
+  form.set('save', String(save))
+  return api.post<ImportResult>('/asset-map/import', form, () => mock.importResult)
+}

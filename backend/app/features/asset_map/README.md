@@ -6,7 +6,7 @@
 
 ## What is mocked
 
-- Nothing. Photos on the form and CSV upload are not built yet.
+- Nothing. Photos on the form are not built yet.
 
 ## Data needed
 
@@ -20,6 +20,7 @@
 | GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
 | POST | `/api/asset-map/assets` | Add an asset | Real |
 | POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
+| POST | `/api/asset-map/import` | Check a CSV file; with `save`, add its good rows | Real |
 
 ## Done means
 

@@ -21,7 +21,7 @@ class Database:
         self.user = user
         self._token = token
 
-    def _send(self, path: str, body: dict | bytes | None = None, method: str | None = None,
+    def _send(self, path: str, body: dict | list[dict] | bytes | None = None, method: str | None = None,
               headers: dict[str, str] | None = None):
         return supabase_request(path, self._token, body, method, headers)
 
@@ -38,7 +38,8 @@ class Database:
             if len(page) < PAGE:
                 return rows
 
-    def insert(self, table: str, row: dict) -> None:
+    def insert(self, table: str, row: dict | list[dict]) -> None:
+        """A list saves every row or, if one is refused, none. All its rows need the same keys."""
         self._send(f"/rest/v1/{table}", row)
 
     def update(self, table: str, changes: dict, **filters: str) -> list[dict]:

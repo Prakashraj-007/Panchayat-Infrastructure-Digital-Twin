@@ -73,7 +73,7 @@ def _shape(asset: NewAsset) -> str:
     return f"SRID=4326;{kind}" + pattern.format(", ".join(f"{lng:.7f} {lat:.7f}" for lng, lat in points))
 
 
-def _new_code(panchayat: str, kind: AssetType) -> str:
+def new_code(panchayat: str, kind: AssetType) -> str:
     """For example KK-RJ-RD-7F3K. The end is random, because the user cannot see every number in use."""
     letters = [c for c in panchayat.upper() if "A" <= c <= "Z"]
     place = letters[0] + next((c for c in letters[1:] if c not in "AEIOU"), "X") if letters else "XX"
@@ -87,7 +87,7 @@ def add_asset(db: Database, asset: NewAsset) -> NewAssetSaved:
     panchayat = next((p for p in list_panchayats(db) if p.id == str(asset.panchayat_id)), None)
     if panchayat is None:
         raise HTTPException(403, "You cannot add assets to this panchayat.")
-    code, verified = _new_code(panchayat.name, asset.type), db.user.role != "field"
+    code, verified = new_code(panchayat.name, asset.type), db.user.role != "field"
     db.insert("assets", {
         "code": code, "type": asset.type, "name": asset.name.strip(), "panchayat_id": panchayat.id,
         "geometry": geometry, "inspection_every_days": asset.inspection_every_days, "verified": verified,

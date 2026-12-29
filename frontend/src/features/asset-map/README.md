@@ -8,7 +8,7 @@
 
 - Nothing on the map when `VITE_USE_MOCK=false`: assets come from the database. Filters run in the browser.
 - With sample data, "Add asset" saves nothing. GPS is real.
-- Not built yet: photos on the form, CSV upload, and a warning for positions outside the panchayat (only positions outside the district are refused).
+- Not built yet: photos on the form, and a warning for positions outside the panchayat (only positions outside the district are refused).
 
 ## Data needed
 
@@ -22,6 +22,7 @@
 | GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
 | POST | `/api/asset-map/assets` | Add an asset | Real |
 | POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
+| POST | `/api/asset-map/import` | Check a CSV file; with `save`, add its good rows | Real |
 
 ## Done means
 

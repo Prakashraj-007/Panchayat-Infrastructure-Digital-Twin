@@ -51,7 +51,7 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 1 | Duplicate alerts | Everything | Choosing the place on the map |
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
-| 3 | Asset map | Asset list, adding an asset, officer approval | Photos on the form, CSV upload |
+| 3 | Asset map | Asset list, adding an asset, officer approval, CSV upload | Photos on the form |
 | 3 | 3D map | Nothing | Models use sample assets and standard sizes |
 | 3 | Dashboard | All numbers and their lists | Payment records, late works |
 | 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
@@ -413,7 +413,7 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
 
-**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import` (planned)
+**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import`
 
 **To do**
 - [x] Load assets from the database, including those with no condition yet.
@@ -421,7 +421,7 @@ Tank and road come from the project workflow. The others are suggestions to conf
 - [x] Officer approval of unverified assets.
 - [x] **New:** inspection interval on the form.
 - [ ] **New:** photos on the form.
-- [ ] **New:** CSV upload.
+- [x] **New:** CSV upload.
 
 **Done when**
 - A newly added asset appears in the correct place after refresh.

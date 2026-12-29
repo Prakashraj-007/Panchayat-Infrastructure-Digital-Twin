@@ -36,7 +36,7 @@ class CurrentUser(ApiModel):
 def supabase_request(
     path: str,
     token: str | None = None,
-    body: dict | bytes | None = None,
+    body: dict | list[dict] | bytes | None = None,
     method: str | None = None,
     headers: dict[str, str] | None = None,
 ):
