@@ -1,4 +1,12 @@
-from app.core.schemas import ApiModel, AssetType
+from typing import Literal
+
+from app.core.schemas import ApiModel, AssetType, Condition
+
+# Each number on the dashboard opens the list with the same name, so the two always match.
+ListKind = Literal["need-repair", "critical", "open-works", "warranties", "overdue", "photos", "tasks"]
+AlertKind = Literal[
+    "critical", "requests", "approval", "overdue", "tasks", "photos", "duplicates", "warranties"
+]
 
 
 class Counts(ApiModel):
@@ -13,6 +21,7 @@ class ConditionCounts(ApiModel):
     fair: int = 0
     poor: int = 0
     critical: int = 0
+    not_inspected: int = 0
 
 
 class TypeCounts(ApiModel):
@@ -21,14 +30,12 @@ class TypeCounts(ApiModel):
 
 
 class Alert(ApiModel):
-    id: str
-    title: str
-    detail: str
-    path: str
+    kind: AlertKind
+    count: int
 
 
 class MonthAmount(ApiModel):
-    month: str
+    month: str  # "2026-12"
     amount: int
 
 
@@ -37,11 +44,21 @@ class AreaRow(ApiModel):
     assets: int
     need_repair: int
     open_works: int
+    overdue: int
+
+
+class ListItem(ApiModel):
+    id: str
+    asset_id: str
+    asset_name: str
+    condition: Condition | None
+    detail: str
 
 
 class DashboardSummary(ApiModel):
     counts: Counts
     by_type: list[TypeCounts]
     alerts: list[Alert]
+    recent: list[ListItem]
     expenditure: list[MonthAmount]
     areas: list[AreaRow]

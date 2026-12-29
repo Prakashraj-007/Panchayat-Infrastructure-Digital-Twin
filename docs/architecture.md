@@ -9,6 +9,7 @@ frontend/src/
   features/   one folder per feature
 backend/app/
   main.py     loads every feature router
+  jobs.py     runs every feature's daily job
   core/       config, shared schemas, sample assets, database and auth placeholders
   features/   one folder per feature
 ```
@@ -18,6 +19,8 @@ backend/app/
 **Frontend.** `app/registry.ts` reads every `features/*/index.ts` at build time. Each exports a `feature` (type `FeatureModule` in `shared/types`) with its routes, menu item, allowed roles and optional map layers.
 
 **Backend.** `main.py` imports every package in `app/features/` and mounts its `router`. `asset_map` is served at `/api/asset-map`.
+
+**Daily jobs.** `python -m app.jobs` runs `run_daily` from every `features/*/jobs.py`. No web address starts it. Details are in `docs/FEATURES.md`.
 
 ## How data reaches a screen
 

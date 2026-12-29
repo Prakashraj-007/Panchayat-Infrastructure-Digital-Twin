@@ -123,19 +123,30 @@ def get_passport(db: Database, asset_id: str) -> Passport:
     )
 
 
-def add_repair(db: Database, asset_id: str, repair: NewRepair) -> Saved:
-    officers_only(db.user, "add a repair")
+def _asset_uuid(db: Database, asset_id: str) -> str:
     rows = db.select("assets", select="id", code=f"eq.{asset_id}")
     if not rows:
         not_found(f"asset {asset_id}")
+    return rows[0]["id"]
+
+
+def asset_overlaps(db: Database, asset_id: str, kind: WorkKind, starts_on: date) -> list[Overlap]:
+    return find_overlaps(db, _asset_uuid(db, asset_id), kind, starts_on)
+
+
+def add_repair(db: Database, asset_id: str, repair: NewRepair) -> Saved:
+    officers_only(db.user, "add a repair")
+    asset = _asset_uuid(db, asset_id)
+    need_reason(find_overlaps(db, asset, repair.kind, repair.started_on), repair.reason)
     db.insert("works", {
-        "asset_id": rows[0]["id"],
+        "asset_id": asset,
         "title": repair.title,
         "work_type": repair.kind,
         "status": "in_progress",
         "contractor": repair.contractor.strip() or None,
         "cost": repair.cost,
         "start_date": repair.started_on.isoformat(),
+        "decision_reason": repair.reason.strip() or None,
     })
     return Saved(saved=True)
 

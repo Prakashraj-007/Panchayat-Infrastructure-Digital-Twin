@@ -82,6 +82,9 @@ export interface MapLayer {
   styles: LayerStyle[]
 }
 
+/** What the shared map needs to draw a pin. */
+export type MapPin = Pick<Asset, 'id' | 'name' | 'type' | 'lng' | 'lat'> & { condition: Condition | null }
+
 /** A layer a feature offers to the main 2D map. It appears there as a toggle. */
 export interface MapLayerDefinition {
   id: string

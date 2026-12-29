@@ -10,6 +10,8 @@ export const conditionColor: Record<Condition, string> = {
   poor: '#ee7b22',
   critical: '#d13030',
 }
+/** An asset without a condition yet. Grey, because the other colours mean a condition. */
+export const notInspectedColor = '#5f6f73'
 
 export const assetTypes: AssetType[] = ['road', 'tank', 'drain', 'building', 'pond', 'streetlight']
 export const assetTypeLabel: Record<AssetType, string> = {

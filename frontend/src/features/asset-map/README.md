@@ -6,19 +6,22 @@
 
 ## What is mocked
 
-- The asset list. Filters run in the browser on that list.
-- "Add asset" sends the form but nothing is saved. GPS is real.
+- Nothing on the map when `VITE_USE_MOCK=false`: assets come from the database. Filters run in the browser.
+- With sample data, "Add asset" saves nothing. GPS is real.
+- Not built yet: photos on the form, CSV upload, and a warning for positions outside the panchayat (only positions outside the district are refused).
 
 ## Data needed
 
-- `assets`, `panchayats`
+- `assets_geo`, `panchayats`, `inspections`
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-map/assets` | All assets | Example |
-| POST | `/api/asset-map/assets` | Add an asset | 501 |
+| GET | `/api/asset-map/assets` | All assets the user may see | Real |
+| GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
+| POST | `/api/asset-map/assets` | Add an asset | Real |
+| POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
 
 ## Done means
 

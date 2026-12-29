@@ -59,6 +59,8 @@ export interface NewRepair {
   startedOn: string
   cost: number
   contractor: string
+  /** Needed only when the duplicate check finds something. */
+  reason: string
 }
 
 export interface CloseRepair {
@@ -96,6 +98,8 @@ const notSaved = (): Saved => ({ saved: false })
 
 export const getAssets = () => api.get<PassportAsset[]>('/asset-passport/assets', () => mock.assets)
 export const getPassport = (id: string) => api.get<Passport>(`/asset-passport/assets/${id}`, () => mock.passport(id))
+export const getAssetOverlaps = (assetId: string, kind: WorkKind, startsOn: string) =>
+  api.get<Overlap[]>(`/asset-passport/assets/${assetId}/overlaps?${new URLSearchParams({ kind, startsOn })}`, () => mock.overlaps)
 export const addRepair = (assetId: string, repair: NewRepair) => api.post<Saved>(`/asset-passport/assets/${assetId}/repairs`, repair, notSaved)
 export const startRepair = (workId: string) => api.post<Saved>(`/asset-passport/repairs/${workId}/start`, {}, notSaved)
 export const addWorkPhoto = async (workId: string, stage: 'before' | 'after', file: File) =>

@@ -22,8 +22,10 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/asset-map/assets` | All assets | Example |
-| POST | `/api/asset-map/assets` | Add an asset | 501 |
+| GET | `/api/asset-map/assets` | All assets the user may see | Real |
+| GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
+| POST | `/api/asset-map/assets` | Add an asset | Real |
+| POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
 
 ## asset-passport
 
@@ -31,7 +33,8 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 |---|---|---|---|
 | GET | `/api/asset-passport/assets` | Asset list | Real |
 | GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
-| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair | Real |
+| GET | `/api/asset-passport/assets/{asset_id}/overlaps` | Duplicate and warranty warnings before adding a repair | Real |
+| POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair; needs a reason if there are warnings | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/start` | Mark an approved repair as started | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/photos` | Add a before or after photo (form upload) | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/close` | Close a checked repair | Real |
@@ -54,10 +57,11 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/photo-report/reports` | All reports | Example |
-| GET | `/api/photo-report/reports/{report_id}` | One report | Example |
-| POST | `/api/photo-report/drafts` | Photo to draft | 501 |
-| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | 501 |
+| GET | `/api/photo-report/roads` | Roads the user can report on | Works |
+| GET | `/api/photo-report/reports` | The newest 50 reports | Works |
+| GET | `/api/photo-report/reports/{report_id}` | One report | Works |
+| POST | `/api/photo-report/drafts` | Photo to draft | Works, without AI |
+| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | Works |
 
 ## evidence-score
 
@@ -113,4 +117,5 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/dashboard/summary?role={role}` | Everything on the dashboard | Example |
+| GET | `/api/dashboard/summary` | Everything on the dashboard, for the signed-in user | Real |
+| GET | `/api/dashboard/lists/{kind}` | The records behind one number | Real |

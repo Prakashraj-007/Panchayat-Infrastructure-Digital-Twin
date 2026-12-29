@@ -51,10 +51,10 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 1 | Duplicate alerts | Everything | Choosing the place on the map |
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
-| 3 | Asset map | GPS position on the Add asset form | Asset list, saving a new asset |
+| 3 | Asset map | Asset list, adding an asset, officer approval | Photos on the form, CSV upload |
 | 3 | 3D map | Nothing | Models use sample assets and standard sizes |
-| 3 | Dashboard | Nothing | All numbers |
-| 4 | Photo-to-report | Nothing | Photo upload, AI, saving |
+| 3 | Dashboard | All numbers and their lists | Payment records, late works |
+| 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
 | 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
 | 5 | Warranty watch | Nothing | List, tasks, notice |
 | 5 | Rain inspections | Nothing | Forecast, tasks, results |
@@ -239,7 +239,7 @@ A block officer can approve when the panchayat officer is unavailable.
 
 **To do**
 - [x] Ask for the asset and the work type.
-- [x] Do the real check in the database.
+- [x] Do the real check in the database. It also runs in Add repair and when approving a request.
 - [x] Save the officer's reason.
 - [ ] Choose the place on the map.
 
@@ -256,10 +256,36 @@ A block officer can approve when the panchayat officer is unavailable.
 **To do**
 - [x] Helper to **change** rows: `db.update(...)`.
 - [x] Helpers to upload and open photos: `save_photo` in `core/photos.py` and `db.file_links(...)`.
-- [ ] Add a safe way to run daily jobs. Members 2 and 5 need it.
+- [x] A safe way to run daily jobs, for Members 2 and 5. See [Daily jobs](#daily-jobs).
+- [ ] Run the jobs every morning on the computer that hosts the backend.
 - [x] Database changes for the new workflow, with tests.
 - [x] Database functions for the duplicate check, approving requests and staff names. An older database needs `docs/schema_update_2.sql`, run once.
 - [ ] Later: the `notices` table.
+
+#### Daily jobs
+
+`python -m app.jobs` in `backend/`, with `.venv` active, runs every job once. It needs `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
+
+To add a job, create `jobs.py` in your backend feature folder. There is no list to edit.
+
+```python
+from datetime import date
+
+from app.core.server import ServerDatabase
+
+
+def run_daily(db: ServerDatabase, today: date) -> str:
+    added = 0
+    for asset in db.select("assets", select="id", active="is.true", low_lying="is.true"):
+        added += db.insert_new("tasks", {
+            "asset_id": asset["id"], "kind": "rain", "alert_date": today.isoformat(), "reason": "Heavy rain expected",
+        })
+    return f"{added} tasks added"
+```
+
+- `db` sees **every** panchayat and skips the access rules. Never use `ServerDatabase` in a `router.py` or `service.py`.
+- Use `insert_new`, so running the job twice adds nothing twice.
+- If one job fails, the others still run.
 
 #### Database changes needed
 
@@ -387,13 +413,14 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
 
-**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify` (planned), `POST /api/asset-map/import` (planned)
+**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import` (planned)
 
 **To do**
-- [ ] Load assets from the database, including those with no condition yet.
-- [ ] Save a new asset, with line and area drawing.
-- [ ] Officer approval of unverified assets.
-- [ ] **New:** inspection interval and photos on the form.
+- [x] Load assets from the database, including those with no condition yet.
+- [x] Save a new asset, with line and area drawing.
+- [x] Officer approval of unverified assets.
+- [x] **New:** inspection interval on the form.
+- [ ] **New:** photos on the form.
 - [ ] **New:** CSV upload.
 
 **Done when**
@@ -454,9 +481,9 @@ There is no defect marking on models.
 **API:** `GET /api/dashboard/summary`
 
 **To do**
-- [ ] Take the role from the signed-in user, not from the address.
-- [ ] Count from the database.
-- [ ] **New:** overdue inspections and waiting requests.
+- [x] Take the role from the signed-in user, not from the address.
+- [x] Count from the database.
+- [x] **New:** overdue inspections and waiting requests.
 
 **Done when**
 - Figures match the database and the list they open.
@@ -465,6 +492,8 @@ There is no defect marking on models.
 ---
 
 ## 7. Member 4: Photo-to-report, Evidence score
+
+Step-by-step guide: [docs/member-4](member-4/README.md).
 
 ### AI photo-to-report (`photo-report`)
 
@@ -482,14 +511,14 @@ There is no defect marking on models.
 
 **Data:** `photos`, `ai_results` (the model's `detections` and `suggested`, plus staff `confirmed`, `confirmed_detections` and `notes`).
 
-**API:** `GET /api/photo-report/reports`, `GET /api/photo-report/reports/{id}`, `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
+**API:** `GET /api/photo-report/roads`, `GET /api/photo-report/reports`, `GET /api/photo-report/reports/{id}`, `POST /api/photo-report/drafts`, `POST /api/photo-report/reports/{id}/confirm`
 
 **Limits:** it cannot measure depth, exact size, hidden damage or repair cost. It works for roads only.
 
 **To do**
-- [ ] Upload a photo and save the report without AI first.
+- [x] Upload a photo and save the report without AI first.
 - [ ] Train and test the model, then connect it.
-- [ ] Mark defects on the photo and let staff correct them.
+- [x] Mark defects on the photo and let staff correct them.
 
 **Done when**
 - Accuracy is measured on photos the model has not seen, and reported honestly.
@@ -641,7 +670,7 @@ Example: 75, 80, 40 and 60 give 30 + 20 + 8 + 9 = **67**.
 | **4. Extras** | Old record linking | Offline sync | CSV upload; 3D from the database | Connect the AI model | Forecast; notice tracking |
 
 **Who waits for whom**
-- Everyone can read, add and change rows, and upload photos, now.
+- Everyone can read, add and change rows, upload photos and add a daily job now.
 - Member 4's real scores need Member 2's photo upload.
 - Member 5's tasks appear on Member 2's task list.
 - Member 3's dashboard needs data from everyone, so finish it last in stage 3.

@@ -1,28 +1,34 @@
 import { Plus, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Button, ButtonLink, ConditionBadge, cx, Loaded } from '@/shared/components/ui'
+import { useSearchParams } from 'react-router'
+import { Button, ButtonLink, cx, Loaded } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { ConditionKey } from '@/shared/map/ConditionKey'
 import { MapContainer } from '@/shared/map/MapContainer'
 import { paths } from '@/shared/paths'
-import type { Asset, LngLat } from '@/shared/types'
-import { getAssets } from '../api'
+import { getAssets, type MapAsset } from '../api'
+import { Condition } from '../components/Condition'
 import { MapFilters, matches, noFilters } from '../components/MapFilters'
 import { SelectedAsset } from '../components/SelectedAsset'
+import { corners, shapeLayer, SHAPES } from '../components/shapes'
 import { useExtraLayers } from '../components/useExtraLayers'
 
 export function AssetMapPage() {
   return <Loaded result={useApi('assets', getAssets)}>{(assets) => <AssetMap assets={assets} />}</Loaded>
 }
 
-function AssetMap({ assets }: { assets: Asset[] }) {
-  const [filters, setFilters] = useState(noFilters)
-  const [selected, setSelected] = useState<Asset | null>(null)
+function AssetMap({ assets: loaded }: { assets: MapAsset[] }) {
+  const [params] = useSearchParams() // the dashboard opens this map with ?waiting=1
+  const [approved, setApproved] = useState<string[]>([])
+  const assets = useMemo(() => loaded.map((a) => (approved.includes(a.id) ? { ...a, verified: true } : a)), [loaded, approved])
+  const [filters, setFilters] = useState({ ...noFilters, waiting: params.get('waiting') === '1' })
+  const [selected, setSelected] = useState<string | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const extra = useExtraLayers()
   const shown = useMemo(() => assets.filter((a) => matches(a, filters)), [assets, filters])
-  const fitTo = useMemo(() => shown.map((a): LngLat => [a.lng, a.lat]), [shown])
-  const open = selected && shown.includes(selected) ? selected : null
+  const fitTo = useMemo(() => shown.flatMap((a) => corners(a.geometry)), [shown])
+  const layers = useMemo(() => [shapeLayer(shown), ...extra.layers], [shown, extra.layers])
+  const open = shown.find((a) => a.id === selected) ?? null
 
   return (
     <div className="flex h-full flex-col md:flex-row">
@@ -48,7 +54,7 @@ function AssetMap({ assets }: { assets: Asset[] }) {
             </fieldset>
           )}
         </div>
-        <ConditionKey />
+        <ConditionKey notInspected />
         <div className="max-md:hidden">
           <div className="flex items-center justify-between text-sm">
             <p aria-live="polite" className="font-semibold">{shown.length} of {assets.length} assets</p>
@@ -58,16 +64,17 @@ function AssetMap({ assets }: { assets: Asset[] }) {
           <ul className="divide-y divide-line">
             {shown.map((a) => (
               <li key={a.id}>
-                <button type="button" onClick={() => setSelected(a)} aria-pressed={open === a} className="flex w-full items-center justify-between gap-2 py-2.5 text-left text-sm hover:text-brand aria-pressed:font-semibold aria-pressed:text-brand">
-                  {a.name} <ConditionBadge condition={a.condition} />
+                <button type="button" onClick={() => setSelected(a.id)} aria-pressed={open === a} className="flex w-full items-center justify-between gap-2 py-2.5 text-left text-sm hover:text-brand aria-pressed:font-semibold aria-pressed:text-brand">
+                  {a.name} <Condition value={a.condition} />
                 </button>
               </li>
             ))}
           </ul>
         </div>
       </aside>
-      <MapContainer className="min-h-0 flex-1" pins={shown} layers={extra.layers} fitTo={fitTo} selectedId={open?.id} onPinClick={setSelected}>
-        {open && <SelectedAsset asset={open} onClose={() => setSelected(null)} />}
+      <MapContainer className="min-h-0 flex-1" pins={shown} layers={layers} fitTo={fitTo} selectedId={open?.id} onPinClick={(a) => setSelected(a.id)}
+        onLayerClick={(layer, { id }) => { if (layer === SHAPES) setSelected(String(id)) }}>
+        {open && <SelectedAsset key={open.id} asset={open} onClose={() => setSelected(null)} onApproved={() => setApproved((ids) => [...ids, open.id])} />}
       </MapContainer>
     </div>
   )

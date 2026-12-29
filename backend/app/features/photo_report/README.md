@@ -6,7 +6,8 @@ Turns a road photo into a draft report that staff confirm or edit.
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- The AI. `look_for_defects` in `service.py` always returns an empty list, so staff add the defects.
+- The rule in `suggest` is a proposal. An officer must agree on it.
 
 ## Data needed
 
@@ -17,10 +18,11 @@ Turns a road photo into a draft report that staff confirm or edit.
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/photo-report/reports` | All reports | Example |
-| GET | `/api/photo-report/reports/{report_id}` | One report | Example |
-| POST | `/api/photo-report/drafts` | Photo to draft | 501 |
-| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | 501 |
+| GET | `/api/photo-report/roads` | Roads the user can report on | Works |
+| GET | `/api/photo-report/reports` | The newest 50 reports | Works |
+| GET | `/api/photo-report/reports/{report_id}` | One report | Works |
+| POST | `/api/photo-report/drafts` | Photo to draft | Works, without AI |
+| POST | `/api/photo-report/reports/{report_id}/confirm` | Confirm the checked report | Works |
 
 ## Done means
 
