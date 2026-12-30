@@ -16,10 +16,13 @@ def _direction(specs: dict[str, str]) -> float:
 
 def list_models(db: Database) -> list[AssetModel]:
     """The database returns only the assets this user may see."""
-    rows = db.select_every(
-        "assets_geo", select="id,code,name,type,condition,panchayat_id,specs,geojson", active="is.true", order="code",
+    rows, places = db.select_every_all(
+        ("assets_geo", {
+            "select": "id,code,name,type,condition,panchayat_id,specs,geojson", "active": "is.true", "order": "code",
+        }),
+        ("panchayats", {"select": "id,name", "order": "id"}),
     )
-    panchayats = {p["id"]: p["name"] for p in db.select_every("panchayats", select="id,name", order="id")}
+    panchayats = {p["id"]: p["name"] for p in places}
     models = []
     for row in rows:
         lng, lat = position(row["geojson"])

@@ -80,6 +80,11 @@ class Database:
         with ThreadPoolExecutor() as pool:
             return list(pool.map(lambda query: self.select(query[0], **query[1]), queries))
 
+    def select_every_all(self, *queries: tuple[str, dict[str, str]]) -> list[list[dict]]:
+        """Like `select_all`, but with every row of each table. Each query needs an `order`."""
+        with ThreadPoolExecutor() as pool:
+            return list(pool.map(lambda query: self.select_every(query[0], **query[1]), queries))
+
 
 def get_db(
     user: CurrentUser = Depends(current_user),

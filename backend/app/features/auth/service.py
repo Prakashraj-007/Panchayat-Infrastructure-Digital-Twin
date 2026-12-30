@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 
-from app.core.auth import load_user, supabase_request
+from app.core.auth import load_user, remember, supabase_request
 from app.features.auth.schemas import Credentials, RenewRequest, RoleOption, Session
 
 
@@ -26,7 +26,9 @@ def renew(request: RenewRequest) -> Session:
 
 def _session(answer: dict) -> Session:
     token = answer["access_token"]
-    return Session(access_token=token, refresh_token=answer["refresh_token"], user=load_user(token))
+    user = load_user(token)
+    remember(token, user)  # so the first screen does not ask again
+    return Session(access_token=token, refresh_token=answer["refresh_token"], user=user)
 
 
 def list_roles() -> list[RoleOption]:
