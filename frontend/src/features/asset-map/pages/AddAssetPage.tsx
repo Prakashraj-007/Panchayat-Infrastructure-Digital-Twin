@@ -9,6 +9,7 @@ import { paths } from '@/shared/paths'
 import type { AssetType, LngLat } from '@/shared/types'
 import { addAsset, getPanchayats, type NewAssetSaved, type Panchayat } from '../api'
 import { drawingLayer, pointsNeeded } from '../components/shapes'
+import { sizeFields } from '../components/sizeFields'
 
 /** Suggested days between routine inspections, from docs/FEATURES.md. */
 const usualInterval: Record<AssetType, number> = { road: 90, tank: 28, drain: 90, building: 180, pond: 90, streetlight: 90 }
@@ -91,6 +92,7 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
         panchayatId: String(form.get('panchayat')),
         points: marked,
         inspectionEveryDays: every ? Number(every) : null,
+        sizes: Object.fromEntries(sizeFields[type].filter((f) => form.get(f.key)).map((f) => [f.key, Number(form.get(f.key))])),
       })
       if (saved.saved) onSaved(saved)
       else notSaved('The new asset was not added.')
@@ -132,6 +134,17 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
             {panchayats.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.block})</option>)}
           </Select>
         </Field>
+        <fieldset key={type} className="space-y-3">
+          <legend className="font-semibold">Size, if you know it</legend>
+          <p className="text-sm text-muted">The 3D map draws the asset in this size. Leave a box empty if you are not sure.</p>
+          <div className="grid items-end gap-4 sm:grid-cols-2">
+            {sizeFields[type].map((f) => (
+              <Field key={f.key} label={f.label}>
+                <Input name={f.key} type="number" min={f.min} max={f.max} step={f.step} inputMode="decimal" placeholder={`Example: ${f.example}`} />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
         <Field label="Days between routine inspections" hint="The usual number for this type is filled in. Leave it empty for no routine inspections.">
           <Input type="number" min={1} max={3650} step={1} inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
         </Field>

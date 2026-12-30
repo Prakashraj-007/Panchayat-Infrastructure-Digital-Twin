@@ -40,7 +40,7 @@ Copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_USE_MOCK=false`
 
 ## Try it on a phone
 
-On the same Wi-Fi, run `npm run dev -- --host` and open the network address it prints. GPS and installing the app need HTTPS, so on a phone those two work only from an HTTPS address, such as a hosted preview. To test installing on your computer, run `npm run build`, then `npm run preview`.
+On the same Wi-Fi, run `npm run phone` and open the network address it prints (port 4173). This is the finished, fast version of the app. `npm run dev` is for writing code: it sends many large files, so it is slow on a phone. Run `npm run phone` again after changing the code. GPS and installing the app need HTTPS, so on a phone those two work only from an HTTPS address, such as a hosted preview. To test installing on your computer, run `npm run build`, then `npm run preview`.
 
 ## Who owns what
 

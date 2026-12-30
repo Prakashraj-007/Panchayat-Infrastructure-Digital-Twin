@@ -1,4 +1,4 @@
-import { Plus, SlidersHorizontal } from 'lucide-react'
+import { FileUp, Plus, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Button, ButtonLink, cx, Loaded } from '@/shared/components/ui'
@@ -6,6 +6,7 @@ import { useApi } from '@/shared/hooks/useApi'
 import { ConditionKey } from '@/shared/map/ConditionKey'
 import { MapContainer } from '@/shared/map/MapContainer'
 import { paths } from '@/shared/paths'
+import { useRole } from '@/shared/role'
 import { getAssets, type MapAsset } from '../api'
 import { Condition } from '../components/Condition'
 import { MapFilters, matches, noFilters } from '../components/MapFilters'
@@ -19,6 +20,7 @@ export function AssetMapPage() {
 
 function AssetMap({ assets: loaded }: { assets: MapAsset[] }) {
   const [params] = useSearchParams() // the dashboard opens this map with ?waiting=1
+  const { role } = useRole()
   const [approved, setApproved] = useState<string[]>([])
   const assets = useMemo(() => loaded.map((a) => (approved.includes(a.id) ? { ...a, verified: true } : a)), [loaded, approved])
   const [filters, setFilters] = useState({ ...noFilters, waiting: params.get('waiting') === '1' })
@@ -40,6 +42,7 @@ function AssetMap({ assets: loaded }: { assets: MapAsset[] }) {
             <SlidersHorizontal size={18} aria-hidden /> Filters
           </Button>
         </div>
+        {role !== 'field' && <ButtonLink to={`${paths.map}/import`} variant="secondary"><FileUp size={18} aria-hidden /> Add many from a file</ButtonLink>}
         <div className={cx('space-y-4', !showFilters && 'max-md:hidden')}>
           <MapFilters assets={assets} value={filters} onChange={setFilters} />
           {extra.definitions.length > 0 && (

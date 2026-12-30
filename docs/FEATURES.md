@@ -51,8 +51,8 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 1 | Duplicate alerts | Everything | Choosing the place on the map |
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
-| 3 | Asset map | Asset list, adding an asset, officer approval | Photos on the form, CSV upload |
-| 3 | 3D map | Nothing | Models use sample assets and standard sizes |
+| 3 | Asset map | Asset list, adding an asset, officer approval, CSV upload | Photos on the form |
+| 3 | 3D map | All assets, with recorded sizes | Test on an ordinary phone |
 | 3 | Dashboard | All numbers and their lists | Payment records, late works |
 | 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
 | 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
@@ -413,15 +413,16 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets` (with `specs`), `assets_geo` view, `panchayats` (optional `boundary`, used to question positions far outside it).
 
-**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import` (planned)
+**API:** `GET /api/asset-map/assets?type=&condition=&panchayat=`, `POST /api/asset-map/assets`, `POST /api/asset-map/assets/{id}/verify`, `POST /api/asset-map/import`
 
 **To do**
 - [x] Load assets from the database, including those with no condition yet.
 - [x] Save a new asset, with line and area drawing.
 - [x] Officer approval of unverified assets.
 - [x] **New:** inspection interval on the form.
+- [x] **New:** sizes on the form and in the CSV file, used by the 3D map.
 - [ ] **New:** photos on the form.
-- [ ] **New:** CSV upload.
+- [x] **New:** CSV upload.
 
 **Done when**
 - A newly added asset appears in the correct place after refresh.
@@ -434,9 +435,9 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Flow**
 1. User opens the 3D view and tilts or rotates the map.
-2. Tanks, buildings and streetlights appear as 3D objects; ponds as water with a raised edge.
-3. Colour shows condition.
-4. Clicking an object opens its passport.
+2. Tanks, buildings, streetlights, ponds, roads and drains appear as realistic 3D objects in real size.
+3. The coloured line on the ground shows condition.
+4. Clicking an object selects it. Clicking it again opens its passport.
 
 There is no defect marking on models.
 
@@ -447,8 +448,8 @@ There is no defect marking on models.
 **API:** `GET /api/map-3d/models`
 
 **To do**
-- [ ] Read models from the database.
-- [ ] Use each asset's recorded height and size.
+- [x] Read models from the database.
+- [x] Use each asset's recorded height and size.
 - [ ] Test on an ordinary laptop and phone.
 
 **Done when**

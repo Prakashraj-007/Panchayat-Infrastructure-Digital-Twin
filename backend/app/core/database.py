@@ -21,7 +21,7 @@ class Database:
         self.user = user
         self._token = token
 
-    def _send(self, path: str, body: dict | bytes | None = None, method: str | None = None,
+    def _send(self, path: str, body: dict | list[dict] | bytes | None = None, method: str | None = None,
               headers: dict[str, str] | None = None):
         return supabase_request(path, self._token, body, method, headers)
 
@@ -38,7 +38,8 @@ class Database:
             if len(page) < PAGE:
                 return rows
 
-    def insert(self, table: str, row: dict) -> None:
+    def insert(self, table: str, row: dict | list[dict]) -> None:
+        """A list saves every row or, if one is refused, none. All its rows need the same keys."""
         self._send(f"/rest/v1/{table}", row)
 
     def update(self, table: str, changes: dict, **filters: str) -> list[dict]:
@@ -78,6 +79,11 @@ class Database:
         """Run several `(table, params)` reads at the same time, which is much faster than one by one."""
         with ThreadPoolExecutor() as pool:
             return list(pool.map(lambda query: self.select(query[0], **query[1]), queries))
+
+    def select_every_all(self, *queries: tuple[str, dict[str, str]]) -> list[list[dict]]:
+        """Like `select_all`, but with every row of each table. Each query needs an `order`."""
+        with ThreadPoolExecutor() as pool:
+            return list(pool.map(lambda query: self.select_every(query[0], **query[1]), queries))
 
 
 def get_db(

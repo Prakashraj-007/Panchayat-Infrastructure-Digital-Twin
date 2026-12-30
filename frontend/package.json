@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "phone": "vite build && vite preview --host"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "^6.0.0",

@@ -24,8 +24,9 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 |---|---|---|---|
 | GET | `/api/asset-map/assets` | All assets the user may see | Real |
 | GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
-| POST | `/api/asset-map/assets` | Add an asset | Real |
+| POST | `/api/asset-map/assets` | Add an asset, with its sizes if known | Real |
 | POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
+| POST | `/api/asset-map/import` | Check a CSV file; with `save`, add its good rows | Real |
 
 ## asset-passport
 
@@ -75,7 +76,7 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/map-3d/models` | Models and positions | Example |
+| GET | `/api/map-3d/models` | Every asset with its shape, direction and recorded sizes | Real |
 
 ## road-segments
 

@@ -1,22 +1,23 @@
 # map-3d
 
-3D tanks, buildings, streetlight poles and ponds with a raised edge. Clicking a model opens its passport. No defect marking.
+Every asset for the 3D map: tanks, buildings, streetlights, ponds, roads and drains. No defect marking.
 
 **Owner:** Member 3
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- Nothing.
 
 ## Data needed
 
-- `assets`, with height, size and direction in `specs`
+- `assets_geo`, `panchayats`
+- Sizes in `specs`, written with a unit: `Height`, `Capacity`, `Floors`, `Floor area`, `Surface area`, `Width`, `Depth`, `Type`, `Surface`, `Direction` (degrees from north)
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/map-3d/models` | Models and positions | Example |
+| GET | `/api/map-3d/models` | Every asset with its shape, direction and recorded sizes | Real |
 
 ## Done means
 

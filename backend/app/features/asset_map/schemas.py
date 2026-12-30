@@ -28,8 +28,9 @@ class Panchayat(ApiModel):
 
 
 # A little more than Kanniyakumari district, so a wrong position is refused.
-Lng = Annotated[float, Field(ge=76.95, le=77.75)]
-Lat = Annotated[float, Field(ge=7.95, le=8.7)]
+LNG_RANGE, LAT_RANGE = (76.95, 77.75), (7.95, 8.7)
+Lng = Annotated[float, Field(ge=LNG_RANGE[0], le=LNG_RANGE[1])]
+Lat = Annotated[float, Field(ge=LAT_RANGE[0], le=LAT_RANGE[1])]
 
 
 class NewAsset(ApiModel):
@@ -40,8 +41,20 @@ class NewAsset(ApiModel):
     panchayat_id: UUID
     points: list[tuple[Lng, Lat]] = Field(min_length=1, max_length=500)
     inspection_every_days: int | None = Field(default=None, ge=1, le=3650)  # empty = no routine inspections
+    sizes: dict[str, float] = {}  # such as height_m; the allowed ones are in sizes.py
 
 
 class NewAssetSaved(Saved):
     id: str
     verified: bool
+
+
+class ImportRow(ApiModel):
+    row: int  # the row number a spreadsheet shows; the headings are row 1
+    name: str
+    problems: list[str]  # empty when the row is good
+
+
+class ImportResult(ApiModel):
+    rows: list[ImportRow]
+    saved: int  # 0 while only checking
