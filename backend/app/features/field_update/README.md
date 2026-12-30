@@ -10,10 +10,11 @@ Nearby assets, photo, checklist and offline status for field staff.
 - `GET /api/field-update/nearby` is real and uses the `nearby_assets` database function.
 - `POST /api/field-update/updates` is real and adds a new row to `inspections`.
 - `POST /api/field-update/inspections/{inspection_id}/photos` is real and saves a photo linked to the inspection via `core/photos.py`.
+- `POST /api/field-update/repair-requests` is real and creates a repair request linked to the inspection and asset (approval is owned by Member 1 in `asset-passport`).
 
 ## Data needed
 
-- `assets`, `inspections`, `photos`
+- `assets`, `inspections`, `photos`, `repair_requests`
 - Database function `nearby_assets` (`docs/schema.sql`)
 - Supabase Storage for photos
 
@@ -25,6 +26,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
 | POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
 | POST | `/api/field-update/inspections/{inspection_id}/photos` | Upload a photo for an inspection (form upload) | Real |
+| POST | `/api/field-update/repair-requests` | Submit a repair request linked to a saved inspection | Real |
 
 ## Done means
 

@@ -1,14 +1,16 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile
 
 from app.core.database import Database
 from app.core.errors import not_found
 from app.core.photos import save_photo
 from app.core.sample import sample_asset
 from app.core.schemas import Saved
-from app.features.field_update.schemas import FieldUpdate, NearbyAsset, NearbyAssetSummary, SavedUpdate, UpdateForm
+from app.features.field_update.schemas import (
+    FieldUpdate, NearbyAsset, NearbyAssetSummary, NewRepairRequest, SavedUpdate, UpdateForm,
+)
 
 
 def list_nearby(db: Database, lat: float, lng: float, limit: int = 20) -> list[NearbyAsset]:
@@ -72,4 +74,28 @@ def add_photo(
         accuracy_m,
         inspection_id=inspection_id,
     )
+    return Saved(saved=True)
+
+
+def save_repair_request(db: Database, request: NewRepairRequest) -> Saved:
+    inspection_id = str(request.inspection_id)
+    rows = db.select("inspections", select="id,asset_id", id=f"eq.{inspection_id}")
+    if not rows:
+        not_found("this inspection")
+    asset_id = rows[0]["asset_id"]
+    payload: dict[str, str] = {
+        "asset_id": asset_id,
+        "inspection_id": inspection_id,
+        "description": request.description.strip(),
+        "severity": request.severity,
+    }
+    if request.id is not None:
+        request_id = str(request.id)
+        existing = db.select("repair_requests", select="id,inspection_id", id=f"eq.{request_id}")
+        if existing:
+            if existing[0]["inspection_id"] != inspection_id:
+                raise HTTPException(409, "This request ID was already used for another inspection.")
+            return Saved(saved=True)
+        payload["id"] = request_id
+    db.insert("repair_requests", payload)
     return Saved(saved=True)

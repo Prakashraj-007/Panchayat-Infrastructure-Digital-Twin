@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import Field
 
@@ -34,3 +35,10 @@ class FieldUpdate(ApiModel):
 
 class SavedUpdate(Saved):
     inspection_id: str | None = None
+
+
+class NewRepairRequest(ApiModel):
+    id: UUID | None = None
+    inspection_id: UUID
+    severity: Condition
+    description: str = Field(min_length=1, max_length=1000, pattern=r"\S")

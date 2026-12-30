@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from app.core.database import Database, get_db
 from app.core.schemas import Saved
 from app.features.field_update import service
-from app.features.field_update.schemas import FieldUpdate, NearbyAsset, SavedUpdate, UpdateForm
+from app.features.field_update.schemas import FieldUpdate, NearbyAsset, NewRepairRequest, SavedUpdate, UpdateForm
 
 router = APIRouter()
 
@@ -42,3 +42,8 @@ def post_photo(
     db: Database = Depends(get_db),
 ) -> Saved:
     return service.add_photo(db, str(inspection_id), file, captured_at, lat, lng, accuracy_m)
+
+
+@router.post("/repair-requests")
+def post_repair_request(request: NewRepairRequest, db: Database = Depends(get_db)) -> Saved:
+    return service.save_repair_request(db, request)

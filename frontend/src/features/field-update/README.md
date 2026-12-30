@@ -9,11 +9,12 @@ Nearby assets, photo, checklist and offline status for field staff.
 - The nearby list uses real GPS and the `nearby_assets` database function when `VITE_USE_MOCK=false`.
 - The update form asset and checklist still come from sample data (`GET /api/field-update/forms/{asset_id}`).
 - "Send update" saves a new inspection with its checklist, condition, and optional photo (with GPS, accuracy, and capture time) when `VITE_USE_MOCK=false`. Large photos (> 1.5 MB) are compressed in the browser before upload.
+- After an inspection is saved, staff can submit a repair request linked to it (`POST /api/field-update/repair-requests`). Officers approve or reject requests in `asset-passport` (Member 1).
 - The count of waiting updates. Only the online or offline state is real.
 
 ## Data needed
 
-- `assets`, `inspections`, `photos`
+- `assets`, `inspections`, `photos`, `repair_requests`
 - Database function `nearby_assets` (`docs/schema.sql`)
 - Supabase Storage for photos
 
@@ -25,6 +26,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
 | POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
 | POST | `/api/field-update/inspections/{inspection_id}/photos` | Upload a photo for an inspection (form upload) | Real |
+| POST | `/api/field-update/repair-requests` | Submit a repair request linked to a saved inspection | Real |
 
 ## Done means
 

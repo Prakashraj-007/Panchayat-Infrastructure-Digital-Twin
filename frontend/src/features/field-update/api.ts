@@ -37,6 +37,13 @@ export interface SavedUpdate extends Saved {
   inspectionId: string | null
 }
 
+export interface NewRepairRequest {
+  id: string
+  inspectionId: string
+  severity: Condition
+  description: string
+}
+
 export const getNearby = (lat: number, lng: number, limit = 20) => {
   const query = new URLSearchParams({ lat: String(lat), lng: String(lng), limit: String(limit) })
   return api.get<NearbyAsset[]>(`/field-update/nearby?${query}`, () => mock.nearby)
@@ -46,3 +53,5 @@ export const sendUpdate = (update: FieldUpdate) =>
   api.post<SavedUpdate>('/field-update/updates', update, () => ({ saved: false, inspectionId: null }))
 export const addInspectionPhoto = (inspectionId: string, form: FormData) =>
   api.post<Saved>(`/field-update/inspections/${inspectionId}/photos`, form, () => ({ saved: false }))
+export const sendRepairRequest = (request: NewRepairRequest) =>
+  api.post<Saved>('/field-update/repair-requests', request, () => ({ saved: false }))
