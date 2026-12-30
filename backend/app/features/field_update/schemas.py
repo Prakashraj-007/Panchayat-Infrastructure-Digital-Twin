@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import Field
 
-from app.core.schemas import ApiModel, Asset, AssetType, Condition
+from app.core.schemas import ApiModel, Asset, AssetType, Condition, Saved
 
 
 class NearbyAssetSummary(ApiModel):
@@ -30,3 +30,7 @@ class FieldUpdate(ApiModel):
     checklist: dict[str, bool] = Field(default_factory=dict)
     notes: str = Field(default="", max_length=2000)
     captured_at: datetime | None = None
+
+
+class SavedUpdate(Saved):
+    inspection_id: str | None = None

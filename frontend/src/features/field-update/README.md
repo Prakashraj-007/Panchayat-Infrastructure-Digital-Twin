@@ -8,7 +8,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 
 - The nearby list uses real GPS and the `nearby_assets` database function when `VITE_USE_MOCK=false`.
 - The update form asset and checklist still come from sample data (`GET /api/field-update/forms/{asset_id}`).
-- "Send update" saves a new inspection with its checklist and condition when `VITE_USE_MOCK=false`. Photos stay in the browser.
+- "Send update" saves a new inspection with its checklist, condition, and optional photo (with GPS, accuracy, and capture time) when `VITE_USE_MOCK=false`. Large photos (> 1.5 MB) are compressed in the browser before upload.
 - The count of waiting updates. Only the online or offline state is real.
 
 ## Data needed
@@ -24,6 +24,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 | GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user | Real |
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
 | POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
+| POST | `/api/field-update/inspections/{inspection_id}/photos` | Upload a photo for an inspection (form upload) | Real |
 
 ## Done means
 

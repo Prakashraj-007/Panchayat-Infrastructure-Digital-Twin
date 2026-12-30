@@ -29,9 +29,20 @@ export interface FieldUpdate {
   capturedAt: string
 }
 
+export interface Saved {
+  saved: boolean
+}
+
+export interface SavedUpdate extends Saved {
+  inspectionId: string | null
+}
+
 export const getNearby = (lat: number, lng: number, limit = 20) => {
   const query = new URLSearchParams({ lat: String(lat), lng: String(lng), limit: String(limit) })
   return api.get<NearbyAsset[]>(`/field-update/nearby?${query}`, () => mock.nearby)
 }
 export const getUpdateForm = (id: string) => api.get<UpdateForm>(`/field-update/forms/${id}`, () => mock.updateForm(id))
-export const sendUpdate = (update: FieldUpdate) => api.post<{ saved: boolean }>('/field-update/updates', update, () => ({ saved: false }))
+export const sendUpdate = (update: FieldUpdate) =>
+  api.post<SavedUpdate>('/field-update/updates', update, () => ({ saved: false, inspectionId: null }))
+export const addInspectionPhoto = (inspectionId: string, form: FormData) =>
+  api.post<Saved>(`/field-update/inspections/${inspectionId}/photos`, form, () => ({ saved: false }))

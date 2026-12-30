@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, Query
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 
 from app.core.database import Database, get_db
 from app.core.schemas import Saved
 from app.features.field_update import service
-from app.features.field_update.schemas import FieldUpdate, NearbyAsset, UpdateForm
+from app.features.field_update.schemas import FieldUpdate, NearbyAsset, SavedUpdate, UpdateForm
 
 router = APIRouter()
 
@@ -24,5 +27,18 @@ def get_form(asset_id: str) -> UpdateForm:
 
 
 @router.post("/updates")
-def post_update(update: FieldUpdate, db: Database = Depends(get_db)) -> Saved:
+def post_update(update: FieldUpdate, db: Database = Depends(get_db)) -> SavedUpdate:
     return service.save_update(db, update)
+
+
+@router.post("/inspections/{inspection_id}/photos")
+def post_photo(
+    inspection_id: UUID,
+    file: UploadFile = File(),
+    captured_at: datetime = Form(alias="capturedAt"),
+    lat: float | None = Form(default=None, ge=-90, le=90),
+    lng: float | None = Form(default=None, ge=-180, le=180),
+    accuracy_m: float | None = Form(default=None, alias="accuracyM", ge=0),
+    db: Database = Depends(get_db),
+) -> Saved:
+    return service.add_photo(db, str(inspection_id), file, captured_at, lat, lng, accuracy_m)
