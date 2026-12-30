@@ -52,7 +52,7 @@ Status on **26 December 2026**. Update this section when a feature changes.
 | 2 | Field update | Nothing | Nearby list, sending, photo upload, offline saving |
 | 2 | Road segments | Nothing | Segments are invented |
 | 3 | Asset map | Asset list, adding an asset, officer approval, CSV upload | Photos on the form |
-| 3 | 3D map | Nothing | Models use sample assets and standard sizes |
+| 3 | 3D map | All assets, with recorded sizes | Test on an ordinary phone |
 | 3 | Dashboard | All numbers and their lists | Payment records, late works |
 | 4 | Photo-to-report | Photo upload, drafts, marking defects on the photo, staff corrections, confirming | AI |
 | 4 | Evidence score | Scoring rules are written in the database file | The screens do not use them yet |
@@ -434,9 +434,9 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Flow**
 1. User opens the 3D view and tilts or rotates the map.
-2. Tanks, buildings and streetlights appear as 3D objects; ponds as water with a raised edge.
-3. Colour shows condition.
-4. Clicking an object opens its passport.
+2. Tanks, buildings, streetlights, ponds, roads and drains appear as realistic 3D objects in real size.
+3. The coloured line on the ground shows condition.
+4. Clicking an object selects it. Clicking it again opens its passport.
 
 There is no defect marking on models.
 
@@ -447,8 +447,8 @@ There is no defect marking on models.
 **API:** `GET /api/map-3d/models`
 
 **To do**
-- [ ] Read models from the database.
-- [ ] Use each asset's recorded height and size.
+- [x] Read models from the database.
+- [x] Use each asset's recorded height and size.
 - [ ] Test on an ordinary laptop and phone.
 
 **Done when**

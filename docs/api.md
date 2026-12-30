@@ -76,7 +76,7 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/map-3d/models` | Models and positions | Example |
+| GET | `/api/map-3d/models` | Every asset with its shape, direction and recorded sizes | Real |
 
 ## road-segments
 

@@ -45,19 +45,21 @@ interface Props<P extends MapPin> {
   onMapClick?: (position: LngLat) => void
   /** For custom layers such as 3D models. Return a cleanup function. */
   onReady?: (map: MapLibreMap) => (() => void) | void
+  /** Smooth edges, for 3D models. It costs some speed, so flat maps leave it off. */
+  smooth?: boolean
   className?: string
   children?: ReactNode
 }
 
 /** The one map used by every feature. Pass stable (memoised) arrays for layers and fitTo. */
-export function MapContainer<P extends MapPin>({ pins, layers, selectedId, view = nagercoil, fitTo, onPinClick, onLayerClick, onMapClick, onReady, className, children }: Props<P>) {
+export function MapContainer<P extends MapPin>({ pins, layers, selectedId, view = nagercoil, fitTo, onPinClick, onLayerClick, onMapClick, onReady, smooth = false, className, children }: Props<P>) {
   const holder = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [failed, setFailed] = useState(false)
   const ready = useEffectEvent((m: MapLibreMap) => onReady?.(m))
   const mapClicked = useEffectEvent((position: LngLat) => onMapClick?.(position))
   const layerClicked = useEffectEvent((id: string, properties: Record<string, unknown>) => onLayerClick?.(id, properties))
-  const startView = useEffectEvent(() => view)
+  const startView = useEffectEvent(() => ({ ...view, canvasContextAttributes: { antialias: smooth } }))
 
   useEffect(() => {
     let created: MapLibreMap
