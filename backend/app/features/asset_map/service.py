@@ -11,6 +11,7 @@ from app.core.errors import not_found
 from app.core.places import position
 from app.core.schemas import AssetType, Saved
 from app.features.asset_map.schemas import MapAsset, NewAsset, NewAssetSaved, Panchayat
+from app.features.asset_map.sizes import to_specs
 
 INDIA = timezone(timedelta(hours=5, minutes=30))
 TYPE_CODES: dict[AssetType, str] = {
@@ -20,15 +21,16 @@ TYPE_CODES: dict[AssetType, str] = {
 
 def list_assets(db: Database) -> list[MapAsset]:
     """The database returns only the assets this user may see."""
-    rows = db.select_every(
-        "assets_geo", select="id,code,name,type,condition,panchayat_id,verified,geojson",
-        active="is.true", order="code",
+    rows, places, inspections = db.select_every_all(
+        ("assets_geo", {
+            "select": "id,code,name,type,condition,panchayat_id,verified,geojson", "active": "is.true", "order": "code",
+        }),
+        ("panchayats", {"select": "id,name,block", "order": "id"}),
+        ("inspections", {"select": "asset_id,captured_at", "future_dated": "is.false", "order": "captured_at,id"}),
     )
-    panchayats = {p["id"]: p for p in db.select_every("panchayats", select="id,name,block", order="id")}
+    panchayats = {p["id"]: p for p in places}
     inspected: dict[str, date] = {}
-    for i in db.select_every(
-        "inspections", select="asset_id,captured_at", future_dated="is.false", order="captured_at,id",
-    ):
+    for i in inspections:
         inspected[i["asset_id"]] = datetime.fromisoformat(i["captured_at"]).astimezone(INDIA).date()
     assets = []
     for row in rows:
@@ -84,6 +86,9 @@ def new_code(panchayat: str, kind: AssetType) -> str:
 def add_asset(db: Database, asset: NewAsset) -> NewAssetSaved:
     """An asset added by field staff stays unverified until an officer approves it."""
     geometry = _shape(asset)
+    specs, problems = to_specs(asset.type, asset.sizes)
+    if problems:
+        raise HTTPException(400, " ".join(problems))
     panchayat = next((p for p in list_panchayats(db) if p.id == str(asset.panchayat_id)), None)
     if panchayat is None:
         raise HTTPException(403, "You cannot add assets to this panchayat.")
@@ -91,6 +96,7 @@ def add_asset(db: Database, asset: NewAsset) -> NewAssetSaved:
     db.insert("assets", {
         "code": code, "type": asset.type, "name": asset.name.strip(), "panchayat_id": panchayat.id,
         "geometry": geometry, "inspection_every_days": asset.inspection_every_days, "verified": verified,
+        "specs": specs,
     })
     return NewAssetSaved(saved=True, id=code, verified=verified)
 

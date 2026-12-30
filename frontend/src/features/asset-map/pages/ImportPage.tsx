@@ -6,9 +6,9 @@ import { paths } from '@/shared/paths'
 import { useRole } from '@/shared/role'
 import { importAssets, usesSampleData, type ImportResult } from '../api'
 
-const example = `asset_id,name,type,panchayat,block,latitude,longitude,end_latitude,end_longitude,inspection_every_days
-,Example market drain,drain,Rajakkamangalam,Rajakkamangalam,8.13500,77.36850,8.13590,77.36980,90
-,Example water tank,tank,Rajakkamangalam,Rajakkamangalam,8.13520,77.37020,,,28
+const example = `asset_id,name,type,panchayat,block,latitude,longitude,end_latitude,end_longitude,inspection_every_days,height_m,capacity_litres,floors,floor_area_sq_m,surface_area_sq_m,width_m,depth_m
+,Example market drain,drain,Rajakkamangalam,Rajakkamangalam,8.13500,77.36850,8.13590,77.36980,90,,,,,,0.6,0.75
+,Example water tank,tank,Rajakkamangalam,Rajakkamangalam,8.13520,77.37020,,,28,12,60000,,,,,
 `
 
 export function ImportPage() {
@@ -62,6 +62,8 @@ function ImportForm() {
           <li>Type is one of: road, tank, drain, building, pond, streetlight.</li>
           <li>The end position is only for roads and drains. It draws a straight line from start to end.</li>
           <li>Leave the asset ID empty to get a new one. Leave the inspection days empty for no routine inspections.</li>
+          <li>Sizes are numbers without the unit. They are optional, and the 3D map draws with them.</li>
+          <li>Tank: height and capacity. Building: floors and floor area. Pond: surface area. Streetlight: height. Road: width. Drain: width and depth.</li>
         </ul>
         <a download="assets-example.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(example)}`} className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand hover:underline">
           <Download size={18} aria-hidden /> Download the example file

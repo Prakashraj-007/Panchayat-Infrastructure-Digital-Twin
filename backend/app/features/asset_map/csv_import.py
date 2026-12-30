@@ -12,9 +12,10 @@ from app.core.database import Database
 from app.core.schemas import AssetType
 from app.features.asset_map.schemas import LAT_RANGE, LNG_RANGE, ImportResult, ImportRow
 from app.features.asset_map.service import list_panchayats, new_code
+from app.features.asset_map.sizes import HEADINGS, SIZES, to_specs
 
 REQUIRED = ["name", "type", "panchayat", "latitude", "longitude"]
-OPTIONAL = ["asset_id", "block", "end_latitude", "end_longitude", "inspection_every_days"]
+OPTIONAL = ["asset_id", "block", "end_latitude", "end_longitude", "inspection_every_days", *HEADINGS]
 MAX_BYTES, MAX_ROWS = 1_000_000, 1000
 
 
@@ -76,6 +77,21 @@ def _geometry(row: dict[str, str], kind: str, problems: list[str]) -> str:
     return f"SRID=4326;LINESTRING({start}, {end})"
 
 
+def _specs(row: dict[str, str], kind: str, problems: list[str]) -> dict[str, str]:
+    if kind not in SIZES:
+        return {}
+    sizes = {}
+    for heading in HEADINGS:
+        text = row[heading].replace(",", "")
+        if text and not re.fullmatch(r"[0-9]*\.?[0-9]+", text):
+            problems.append(f"{heading} must be a number, without the unit.")
+        elif text:
+            sizes[heading] = float(text)
+    specs, wrong = to_specs(kind, sizes)
+    problems.extend(wrong)
+    return specs
+
+
 def import_assets(db: Database, file: UploadFile, save: bool) -> ImportResult:
     officers_only(db.user, "add assets from a file")
     rows = _read(file)
@@ -106,6 +122,7 @@ def import_assets(db: Database, file: UploadFile, save: bool) -> ImportResult:
         elif len(places) > 1:
             problems.append("Two blocks have a panchayat with this name. Fill in the block.")
         geometry = _geometry(row, kind, problems)
+        specs = _specs(row, kind, problems)
         every = row["inspection_every_days"]
         if every and not (re.fullmatch(r"[0-9]{1,4}", every) and 1 <= int(every) <= 3650):
             problems.append("Inspection days must be a whole number from 1 to 3650.")
@@ -129,7 +146,7 @@ def import_assets(db: Database, file: UploadFile, save: bool) -> ImportResult:
             good.append({
                 "code": code or new_code(places[0].name, kind), "type": kind, "name": name,
                 "panchayat_id": places[0].id, "geometry": geometry,
-                "inspection_every_days": int(every) if every else None, "verified": True,
+                "inspection_every_days": int(every) if every else None, "verified": True, "specs": specs,
             })
     if save:
         if not good:

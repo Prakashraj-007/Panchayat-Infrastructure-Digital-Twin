@@ -420,6 +420,7 @@ Tank and road come from the project workflow. The others are suggestions to conf
 - [x] Save a new asset, with line and area drawing.
 - [x] Officer approval of unverified assets.
 - [x] **New:** inspection interval on the form.
+- [x] **New:** sizes on the form and in the CSV file, used by the 3D map.
 - [ ] **New:** photos on the form.
 - [x] **New:** CSV upload.
 

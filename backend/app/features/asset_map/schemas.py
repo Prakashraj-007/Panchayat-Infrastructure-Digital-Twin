@@ -41,6 +41,7 @@ class NewAsset(ApiModel):
     panchayat_id: UUID
     points: list[tuple[Lng, Lat]] = Field(min_length=1, max_length=500)
     inspection_every_days: int | None = Field(default=None, ge=1, le=3650)  # empty = no routine inspections
+    sizes: dict[str, float] = {}  # such as height_m; the allowed ones are in sizes.py
 
 
 class NewAssetSaved(Saved):

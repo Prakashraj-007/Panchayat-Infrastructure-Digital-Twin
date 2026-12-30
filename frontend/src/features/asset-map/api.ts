@@ -35,6 +35,8 @@ export interface NewAsset {
   points: LngLat[]
   /** Empty means no routine inspections. */
   inspectionEveryDays: number | null
+  /** Only the sizes that were filled in, such as `height_m`. */
+  sizes: Record<string, number>
 }
 
 export interface NewAssetSaved {
