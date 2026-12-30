@@ -3,18 +3,34 @@ import { conditionColor } from '@/shared/labels'
 import type { MapLayer } from '@/shared/types'
 import { getRoads, type SegmentedRoad } from '../api'
 
-const color = ['match', ['get', 'condition'], 'good', conditionColor.good, 'fair', conditionColor.fair, 'poor', conditionColor.poor, conditionColor.critical] as ExpressionSpecification
+const color = [
+  'match',
+  ['get', 'condition'],
+  'good', conditionColor.good,
+  'fair', conditionColor.fair,
+  'poor', conditionColor.poor,
+  'critical', conditionColor.critical,
+  '#9aa5a8',
+] as ExpressionSpecification
 
 export function toSegmentLayer(roads: SegmentedRoad[], selectedId = ''): MapLayer {
+  const segmentFeatures = roads.flatMap((r) => r.segments).map(({ id, condition, line }) => ({
+    type: 'Feature' as const,
+    properties: { id, condition: condition ?? 'uninspected' },
+    geometry: { type: 'LineString' as const, coordinates: line },
+  }))
+  const unsplitFeatures = roads
+    .filter((r) => r.segments.length === 0 && r.line.length >= 2)
+    .map((r) => ({
+      type: 'Feature' as const,
+      properties: { id: r.assetId, condition: 'uninspected' },
+      geometry: { type: 'LineString' as const, coordinates: r.line },
+    }))
   return {
     id: 'road-segments',
     data: {
       type: 'FeatureCollection',
-      features: roads.flatMap((r) => r.segments).map(({ id, condition, line }) => ({
-        type: 'Feature',
-        properties: { id, condition },
-        geometry: { type: 'LineString', coordinates: line },
-      })),
+      features: [...segmentFeatures, ...unsplitFeatures],
     },
     styles: [
       { type: 'line', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'id'], selectedId], '#14262a', '#ffffff'], 'line-width': ['case', ['==', ['get', 'id'], selectedId], 17, 11] } },
