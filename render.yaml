@@ -1,0 +1,26 @@
+# The live version: one free Render service runs the API and serves the screens.
+# Steps for setting it up are in docs/go-live.md.
+services:
+  - type: web
+    name: namma-kanniyakumari
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev --prefix frontend && npm run build --prefix frontend && pip install -r backend/requirements.txt
+    startCommand: cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: NODE_VERSION
+        value: 22.19.0
+      - key: VITE_USE_MOCK
+        value: "false"
+      - key: WEB_DIR
+        value: ../frontend/dist
+      # Render asks for these two. Never add SUPABASE_SERVICE_ROLE_KEY here: the live app does not need it.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     supabase_service_role_key: SecretStr = SecretStr("")  # skips all access rules; only core/server.py uses it
 
+    web_dir: str = ""  # the finished screens, for the live version only. See docs/go-live.md
     road_path_url: str = "https://routing.openstreetmap.de"  # an OSRM server; used to fit roads to the map
 
 
