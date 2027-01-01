@@ -58,10 +58,13 @@ function split(assetId: string): RoadSegment[] {
     condition: list[i],
     finding: findings[list[i]],
     line: points,
+    history: [],
   }))
 }
 
 export const roads: SegmentedRoad[] = Object.keys(lines).map((assetId) => {
   const { name, panchayat } = assetById(assetId)
-  return { assetId, name, panchayat, segments: split(assetId) }
+  const line = lines[assetId]
+  const lengthM = Math.round(line.slice(1).reduce((sum, p, i) => sum + metres(line[i], p), 0))
+  return { assetId, name, panchayat, lengthM, line, segments: split(assetId) }
 })

@@ -6,20 +6,27 @@ Nearby assets, photo, checklist and offline status for field staff.
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- `GET /api/field-update/forms/{asset_id}` returns fixed example data.
+- `GET /api/field-update/nearby` is real and uses the `nearby_assets` database function.
+- `POST /api/field-update/updates` is real and adds a new row to `inspections`.
+- `POST /api/field-update/inspections/{inspection_id}/photos` is real and saves a photo linked to the inspection via `core/photos.py`.
+- `POST /api/field-update/repair-requests` is real and creates a repair request linked to the inspection and asset (approval is owned by Member 1 in `asset-passport`).
 
 ## Data needed
 
-- `assets`, `inspections`, `photos`
+- `assets`, `inspections`, `photos`, `repair_requests`
+- Database function `nearby_assets` (`docs/schema.sql`)
 - Supabase Storage for photos
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/field-update/nearby` | Assets near the user (will need `lat` and `lng`) | Example |
+| GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user | Real |
 | GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
-| POST | `/api/field-update/updates` | Send an update | 501 |
+| POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
+| POST | `/api/field-update/inspections/{inspection_id}/photos` | Upload a photo for an inspection (form upload) | Real |
+| POST | `/api/field-update/repair-requests` | Submit a repair request linked to a saved inspection | Real |
 
 ## Done means
 

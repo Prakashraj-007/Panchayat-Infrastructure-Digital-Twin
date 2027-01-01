@@ -6,17 +6,18 @@ Roads split into segments coloured by condition. Also adds a layer to the asset 
 
 ## What is mocked
 
-- `service.py` returns fixed example records. "501" endpoints save nothing.
+- Nothing. Reads roads, segments, inspections and works from the database, and splits roads into 200 m segments saved as child assets (`parent_id`).
 
 ## Data needed
 
-- `assets` (each section is a road asset whose `parent_id` is the main road), inspections and confirmed `ai_results`
+- `assets` / `assets_geo` (each section is a road asset whose `parent_id` is the main road), `panchayats`, `inspections`, `works`
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/road-segments/roads` | Roads with their segments | Example |
+| GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Real |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m child segments (no duplicates) | Real |
 
 ## Done means
 

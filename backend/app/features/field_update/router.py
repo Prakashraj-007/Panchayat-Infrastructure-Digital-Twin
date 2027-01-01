@@ -1,15 +1,24 @@
-from fastapi import APIRouter
+from datetime import datetime
+from uuid import UUID
 
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+
+from app.core.database import Database, get_db
 from app.core.schemas import Saved
 from app.features.field_update import service
-from app.features.field_update.schemas import FieldUpdate, NearbyAsset, UpdateForm
+from app.features.field_update.schemas import FieldUpdate, NearbyAsset, NewRepairRequest, SavedUpdate, UpdateForm
 
 router = APIRouter()
 
 
 @router.get("/nearby")
-def get_nearby() -> list[NearbyAsset]:
-    return service.list_nearby()
+def get_nearby(
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Database = Depends(get_db),
+) -> list[NearbyAsset]:
+    return service.list_nearby(db, lat, lng, limit)
 
 
 @router.get("/forms/{asset_id}")
@@ -18,5 +27,23 @@ def get_form(asset_id: str) -> UpdateForm:
 
 
 @router.post("/updates")
-def post_update(update: FieldUpdate) -> Saved:
-    return service.save_update(update)
+def post_update(update: FieldUpdate, db: Database = Depends(get_db)) -> SavedUpdate:
+    return service.save_update(db, update)
+
+
+@router.post("/inspections/{inspection_id}/photos")
+def post_photo(
+    inspection_id: UUID,
+    file: UploadFile = File(),
+    captured_at: datetime = Form(alias="capturedAt"),
+    lat: float | None = Form(default=None, ge=-90, le=90),
+    lng: float | None = Form(default=None, ge=-180, le=180),
+    accuracy_m: float | None = Form(default=None, alias="accuracyM", ge=0),
+    db: Database = Depends(get_db),
+) -> Saved:
+    return service.add_photo(db, str(inspection_id), file, captured_at, lat, lng, accuracy_m)
+
+
+@router.post("/repair-requests")
+def post_repair_request(request: NewRepairRequest, db: Database = Depends(get_db)) -> Saved:
+    return service.save_repair_request(db, request)

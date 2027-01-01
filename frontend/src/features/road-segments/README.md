@@ -6,18 +6,19 @@ Roads split into segments coloured by condition. Also adds a layer to the asset 
 
 ## What is mocked
 
-- Segments, conditions and findings are invented. Road shapes come from OpenStreetMap.
-- Splitting into equal lengths happens in `mock.ts`.
+- Only when `VITE_USE_MOCK=true` (sample OpenStreetMap road shapes and invented conditions in `mock.ts`).
+- When `VITE_USE_MOCK=false`, reads real roads, 200 m segments, conditions and history from the backend and supports splitting unsplit roads.
 
 ## Data needed
 
-- `assets` (each section is a road asset whose `parent_id` is the main road), inspections and confirmed `ai_results`
+- `assets` / `assets_geo` (each section is a road asset whose `parent_id` is the main road), `panchayats`, `inspections`, `works`
 
 ## API endpoints
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/road-segments/roads` | Roads with their segments | Example |
+| GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Real |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m child segments (no duplicates) | Real |
 
 ## Done means
 
