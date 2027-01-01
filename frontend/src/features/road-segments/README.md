@@ -18,11 +18,13 @@ Roads split into segments coloured by condition. Also adds a layer to the asset 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Real |
-| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m child segments (no duplicates) | Real |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m segments. Officers only | Real |
 
 ## Done means
 
 - A road's line is split by the backend and each section is stored as a child asset.
 - Segment condition comes from confirmed inspections and photo reports.
+- Every segment is saved or none. An end under 20 m joins the segment before it.
+- Segments are not counted as extra roads on the dashboard, the maps or the asset list.
 - The segment list, this map and the asset map layer always agree.
 - `VITE_USE_MOCK=false` works for every screen in this feature.

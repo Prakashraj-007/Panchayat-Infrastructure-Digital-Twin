@@ -4,6 +4,19 @@ import { clearSession, getRefreshToken, getToken, setTokens } from '../session'
 const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
 const baseUrl = import.meta.env.VITE_API_URL || '/api'
 
+/** The server's answer when it refuses or fails. Without a connection, `fetch` throws a TypeError instead. */
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** True when sending the same thing again later cannot help, for example because a value is not allowed. */
+export const isRefused = (error: unknown) =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status)
+
 async function fromMock<T>(mock: () => T): Promise<T> {
   await new Promise((resolve) => setTimeout(resolve, 150))
   return structuredClone(mock())
@@ -25,7 +38,7 @@ async function renew(oldToken: string | null): Promise<boolean> {
   if (!refreshToken) return false
   const response = await send('POST', '/auth/renew', { refreshToken })
   if (response.status === 401 || response.status === 403) return false
-  if (!response.ok) throw new Error('The sign-in service did not answer. Try again.')
+  if (!response.ok) throw new ApiError('The sign-in service did not answer. Try again.', 503)
   const session = await response.json()
   setTokens(session.accessToken, session.refreshToken)
   return true
@@ -52,7 +65,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   if (!response.ok) {
     const detail = await response.json().then((r) => r.detail, () => null)
-    throw new Error(typeof detail === 'string' ? detail : `The server answered with error ${response.status}.`)
+    throw new ApiError(typeof detail === 'string' ? detail : `The server answered with error ${response.status}.`, response.status)
   }
   return response.json()
 }

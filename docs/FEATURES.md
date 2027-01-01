@@ -346,16 +346,16 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets`, `inspections`, `photos`, `tasks`, `repair_requests` (**New**), Supabase Storage.
 
-**API:** `GET /api/field-update/nearby?lat=&lng=`, `GET /api/field-update/forms/{asset_id}`, `POST /api/field-update/updates`, `GET /api/field-update/tasks` (planned), `POST /api/field-update/repair-requests` (planned)
+**API:** `GET /api/field-update/nearby?lat=&lng=`, `GET /api/field-update/forms/{asset_id}`, `POST /api/field-update/updates`, `GET /api/field-update/tasks`, `POST /api/field-update/tasks/{task_id}/finish`, `POST /api/field-update/repair-requests`
 
 **To do**
-- [ ] Real nearby list, using the `nearby_assets` database function.
-- [ ] Save an inspection with its checklist.
-- [ ] Upload the photo with time, position and accuracy.
-- [ ] Offline saving and sync.
-- [ ] **New:** task list, including overdue tasks.
-- [ ] **New:** daily job that creates routine tasks.
-- [ ] **New:** repair request form.
+- [x] Real nearby list, using the `nearby_assets` database function.
+- [x] Save an inspection with its checklist.
+- [x] Upload the photo with time, position and accuracy.
+- [x] Offline saving and sync.
+- [x] **New:** task list, including overdue tasks.
+- [x] **New:** daily job that creates routine tasks.
+- [x] **New:** repair request form.
 
 **Done when**
 - An inspection made in flight mode syncs later without duplicates.
@@ -370,7 +370,7 @@ Tank and road come from the project workflow. The others are suggestions to conf
 **Flow**
 1. Choose a road drawn as a line.
 2. The app splits it every **200 m** (**New**; the first guide said 500 m as an example).
-3. The last segment can be shorter. A 1.1 km road gives five segments of 200 m and one of 100 m.
+3. The last segment can be shorter. An end under 20 m joins the segment before it. A 1.1 km road gives five segments of 200 m and one of 100 m.
 4. Each segment is saved as a road asset whose `parent_id` is the main road.
 5. Inspections and works attach to a segment.
 6. The map colours each segment by its condition.
@@ -379,12 +379,12 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Data:** `assets` (with `parent_id`).
 
-**API:** `GET /api/road-segments/roads`, `POST /api/road-segments/roads/{id}/split` (planned)
+**API:** `GET /api/road-segments/roads`, `POST /api/road-segments/roads/{id}/split`
 
 **To do**
-- [ ] Split a real road and save the segments.
-- [ ] Read segments and conditions from the database.
-- [ ] Find the segment nearest to a GPS position.
+- [x] Split a real road and save the segments.
+- [x] Read segments and conditions from the database.
+- [x] Find the segment nearest to a GPS position.
 
 **Done when**
 - Repairing one segment changes only that segment.

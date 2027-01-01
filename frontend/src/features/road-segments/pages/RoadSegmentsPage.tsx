@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react'
+import { useNotSaved } from '@/shared/components/Toast'
 import { ActionError, Button, ButtonLink, ConditionBadge, Field, Loaded, Select } from '@/shared/components/ui'
 import { formatDate } from '@/shared/format'
 import { useApi } from '@/shared/hooks/useApi'
 import { ConditionKey } from '@/shared/map/ConditionKey'
 import { MapContainer } from '@/shared/map/MapContainer'
 import { paths } from '@/shared/paths'
+import { useRole } from '@/shared/role'
 import { getRoads, splitRoad, type SegmentedRoad } from '../api'
 import { toSegmentLayer } from '../components/segmentLayer'
 
 export function RoadSegmentsPage() {
-  const [reload, setReload] = useState(0)
-  const result = useApi(`roads:${reload}`, getRoads)
+  // After a split the roads load again. The same road stays chosen and the message stays visible.
+  const [after, setAfter] = useState({ reload: 0, roadId: '', message: '' })
+  const result = useApi(`roads:${after.reload}`, getRoads)
   return (
     <Loaded result={result}>
       {(roads) =>
@@ -20,19 +23,25 @@ export function RoadSegmentsPage() {
             <p className="mt-2 text-muted">No roads found in your area.</p>
           </div>
         ) : (
-          <Segments roads={roads} onChanged={() => setReload((n) => n + 1)} />
+          <Segments roads={roads} start={after} onChanged={(roadId, message) => setAfter((now) => ({ reload: now.reload + 1, roadId, message }))} />
         )
       }
     </Loaded>
   )
 }
 
-function Segments({ roads, onChanged }: { roads: SegmentedRoad[]; onChanged: () => void }) {
-  const [roadId, setRoadId] = useState(roads[0].assetId)
+function Segments({ roads, start, onChanged }: {
+  roads: SegmentedRoad[]
+  start: { roadId: string; message: string }
+  onChanged: (roadId: string, message: string) => void
+}) {
+  const [roadId, setRoadId] = useState(start.roadId || roads[0].assetId)
   const [segmentId, setSegmentId] = useState('')
   const [splitting, setSplitting] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(start.message)
   const [error, setError] = useState('')
+  const { role } = useRole()
+  const notSaved = useNotSaved()
 
   const road = roads.find((r) => r.assetId === roadId) ?? roads[0]
   const selectedSegment = road.segments.find((s) => s.id === segmentId) ?? null
@@ -56,12 +65,11 @@ function Segments({ roads, onChanged }: { roads: SegmentedRoad[]; onChanged: () 
     try {
       const res = await splitRoad(road.assetId)
       if (res.created > 0) {
-        setMessage(`Created ${res.created} segment${res.created === 1 ? '' : 's'}.`)
-        onChanged()
+        onChanged(road.assetId, `Created ${res.created} segments.`)
       } else if (res.total > 0) {
-        setMessage(`This road already has ${res.total} segment${res.total === 1 ? '' : 's'}. No duplicates created.`)
+        onChanged(road.assetId, `This road was already split into ${res.total} segments.`)
       } else {
-        setMessage('Prototype mode: splitting is not saved.')
+        notSaved('The road was not split.')
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not split this road. Try again.')
@@ -94,9 +102,13 @@ function Segments({ roads, onChanged }: { roads: SegmentedRoad[]; onChanged: () 
         {road.segments.length === 0 ? (
           <div className="space-y-3 rounded-md border border-line bg-paper p-3">
             <p className="text-sm text-muted">This road has not been split into 200 m segments yet.</p>
-            <Button type="button" onClick={handleSplit} disabled={splitting} className="w-full">
-              {splitting ? 'Splitting road…' : 'Split into 200 m segments'}
-            </Button>
+            {role === 'field' ? (
+              <p className="text-sm text-muted">An officer can split it.</p>
+            ) : (
+              <Button onClick={() => void handleSplit()} disabled={splitting} className="w-full">
+                {splitting ? 'Splitting road…' : 'Split into 200 m segments'}
+              </Button>
+            )}
           </div>
         ) : (
           <ol className="divide-y divide-line border-y border-line">

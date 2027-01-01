@@ -1,7 +1,9 @@
 import { assetById } from '@/shared/data/assets'
+import { daysFromToday } from '@/shared/format'
 import type { AssetType } from '@/shared/types'
-import type { NearbyAsset, UpdateForm } from './api'
+import type { FieldTask, NearbyAsset, TaskKind, UpdateForm } from './api'
 
+/** Keep in step with backend/app/features/field_update/checklists.py. */
 const checklists: Record<AssetType, string[]> = {
   road: ['Potholes checked', 'Edges and shoulders checked', 'Side drains clear', 'Signs visible'],
   tank: ['Columns checked for cracks', 'No leaks seen', 'Ladder and railing safe', 'Lid closed'],
@@ -16,7 +18,18 @@ export const nearby: NearbyAsset[] = (
   [['KK-RJ-SL-01', 40], ['KK-RJ-RD-01', 85], ['KK-RJ-OT-01', 130], ['KK-RJ-BL-01', 210], ['KK-RJ-PD-01', 340]] as const
 ).map(([id, distanceM]) => ({ asset: assetById(id), distanceM }))
 
+const task = (id: string, kind: TaskKind, reason: string, due: number): FieldTask => {
+  const { name, type } = assetById(id)
+  return { id: `${id}-${kind}`, assetId: id, assetName: name, assetType: type, kind, reason, checklist: [], dueOn: daysFromToday(due) }
+}
+
+export const tasks: FieldTask[] = [
+  task('KK-RJ-OT-01', 'routine', 'Inspect every 28 days', -5),
+  task('KK-RJ-RD-01', 'warranty', 'Warranty ends soon', 3),
+  task('KK-RJ-PD-01', 'routine', 'Inspect every 90 days', 6),
+]
+
 export function updateForm(id: string): UpdateForm {
   const asset = assetById(id)
-  return { asset, checklist: checklists[asset.type] }
+  return { asset, checklist: checklists[asset.type], parts: [], tasks: tasks.filter((t) => t.assetId === id) }
 }

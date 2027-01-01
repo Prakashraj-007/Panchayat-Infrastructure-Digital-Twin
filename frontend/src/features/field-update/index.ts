@@ -2,6 +2,9 @@ import { MapPin } from 'lucide-react'
 import { paths } from '@/shared/paths'
 import type { FeatureModule } from '@/shared/types'
 
+// Updates kept on the phone are sent from any screen, as soon as there is a connection.
+if (import.meta.env.VITE_USE_MOCK === 'false') void import('./outbox').then((outbox) => outbox.startSending()).catch(() => null)
+
 export const feature: FeatureModule = {
   id: 'field-update',
   roles: ['panchayat', 'field'],

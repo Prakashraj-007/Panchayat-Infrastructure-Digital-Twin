@@ -68,7 +68,7 @@ def _by_id(panchayats: list[dict]) -> dict:
 
 def list_assets(db: Database) -> list[PassportAsset]:
     rows, panchayats, inspections, works = db.select_all(
-        ("assets_geo", {"select": "*", "active": "is.true", "order": "code"}),
+        ("assets_geo", {"select": "*", "active": "is.true", "parent_id": "is.null", "order": "code"}),
         PANCHAYATS,
         ("inspections", {"select": "asset_id,captured_at,future_dated"}),
         ("works", {"select": "asset_id,work_type,contractor,cost"}),

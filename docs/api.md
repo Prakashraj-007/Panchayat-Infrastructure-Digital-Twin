@@ -50,9 +50,14 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/field-update/nearby` | Assets near the user (will need `lat` and `lng`) | Example |
-| GET | `/api/field-update/forms/{asset_id}` | Asset and its checklist | Example |
-| POST | `/api/field-update/updates` | Send an update | 501 |
+| GET | `/api/field-update/nearby?lat=&lng=&limit=` | Assets near the user. A split road is listed once | Works |
+| GET | `/api/field-update/tasks` | Open tasks: the user's own and the ones nobody has taken | Works |
+| GET | `/api/field-update/forms?ids=&ids=` | Several forms at once, kept on the phone for use without a network | Works |
+| GET | `/api/field-update/forms/{asset_id}` | Asset, checklist, road parts and open tasks | Works |
+| POST | `/api/field-update/updates` | Save an inspection. The phone makes its `id` | Works |
+| POST | `/api/field-update/inspections/{inspection_id}/photos` | Add a photo (form upload, with `photoId`) | Works |
+| POST | `/api/field-update/tasks/{task_id}/finish` | Close a task with an inspection | Works |
+| POST | `/api/field-update/repair-requests` | Ask for a repair. The phone makes its `id` | Works |
 
 ## photo-report
 
@@ -82,7 +87,8 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
-| GET | `/api/road-segments/roads` | Roads with their segments | Example |
+| GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Works |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m segments. Officers only | Works |
 
 ## duplicate-alerts
 

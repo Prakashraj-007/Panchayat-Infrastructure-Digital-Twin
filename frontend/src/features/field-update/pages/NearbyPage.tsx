@@ -1,44 +1,91 @@
 import { ChevronRight, LocateFixed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { AssetTypeTag, Button, ConditionBadge, ErrorMessage, Loaded, Loading, Page, SampleNote } from '@/shared/components/ui'
+import { AssetIcon, Button, ButtonLink, ConditionBadge, Loaded, Loading, Page, Panel, SampleNote } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
-import { getNearby, usingMock } from '../api'
+import { getNearby, getTasks, usingMock } from '../api'
 import { ConnectionStatus } from '../components/ConnectionStatus'
+import { CopyNote } from '../components/CopyNote'
+import { DueText, taskLabel } from '../components/TaskText'
+import { keepForms, withCopy } from '../copies'
 
-interface LocationState {
-  lat: number
-  lng: number
-  attempt: number
-}
+const TASKS_SHOWN = 5
+const row = 'flex items-center gap-3 py-3 hover:bg-paper'
+const supported = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
 
 function formatDistance(distanceM: number) {
   return distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${distanceM} m`
 }
 
-function NearbyList({ lat, lng, attempt }: LocationState) {
-  const result = useApi(`nearby:${lat},${lng}:${attempt}`, () => getNearby(lat, lng))
+async function loadTasks() {
+  const opened = await withCopy('tasks', getTasks)
+  if (opened.savedAt === null) void keepForms(opened.data.map((t) => t.assetId))
+  return opened
+}
+
+async function loadNearby(here: GeolocationCoordinates | null) {
+  const opened = await withCopy('nearby', () => {
+    if (!here && !usingMock) throw new Error('Your position is not available. Allow location for this site, then tap Refresh location.')
+    return getNearby(here?.latitude ?? 0, here?.longitude ?? 0)
+  })
+  if (opened.savedAt === null) void keepForms(opened.data.map((n) => n.asset.id))
+  return opened
+}
+
+function Tasks() {
+  const [all, setAll] = useState(false)
   return (
-    <Loaded result={result}>
-      {(list) =>
-        list.length === 0 ? (
-          <p className="rounded-lg border border-line bg-white p-4 text-muted">No active assets found in your area.</p>
-        ) : (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+    <Panel title="Your tasks">
+      <Loaded result={useApi('tasks', loadTasks)}>
+        {({ data: tasks, savedAt }) => (
+          <>
+            <CopyNote savedAt={savedAt} />
+            {tasks.length === 0 && <p className="text-muted">No open tasks.</p>}
+            <ul className="divide-y divide-line">
+              {(all ? tasks : tasks.slice(0, TASKS_SHOWN)).map((task) => (
+                <li key={task.id}>
+                  <Link to={`${paths.fieldUpdateForm(task.assetId)}?task=${encodeURIComponent(task.id)}`} className={row}>
+                    <AssetIcon type={task.assetType} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{task.assetName}</span>
+                      <span className="block text-sm text-muted">{taskLabel[task.kind]}: {task.reason}</span>
+                      <span className="block text-sm"><DueText task={task} /></span>
+                    </span>
+                    <ChevronRight size={20} className="shrink-0 text-muted" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {tasks.length > TASKS_SHOWN && (
+              <Button variant="secondary" className="mt-3 w-full" aria-expanded={all} onClick={() => setAll(!all)}>
+                {all ? 'Show fewer' : `Show all ${tasks.length} tasks`}
+              </Button>
+            )}
+          </>
+        )}
+      </Loaded>
+    </Panel>
+  )
+}
+
+function NearbyList({ here, attempt }: { here: GeolocationCoordinates | null; attempt: number }) {
+  return (
+    <Loaded result={useApi(`nearby:${attempt}`, () => loadNearby(here))}>
+      {({ data: list, savedAt }) => (
+        <>
+          <CopyNote savedAt={savedAt} />
+          {list.length === 0 && <p className="text-muted">No assets are recorded in your area yet.</p>}
+          <ul className="divide-y divide-line">
             {list.map(({ asset, distanceM }) => (
               <li key={asset.id}>
-                <Link to={paths.fieldUpdateForm(asset.id)} className="flex items-center gap-3 p-4 hover:bg-paper">
-                  <span className="min-w-16 shrink-0 text-lg font-bold tabular-nums">{formatDistance(distanceM)}</span>
+                <Link to={paths.fieldUpdateForm(asset.id)} className={row}>
+                  <AssetIcon type={asset.type} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{asset.name}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-3">
-                      <AssetTypeTag type={asset.type} />
-                      {asset.condition ? (
-                        <ConditionBadge condition={asset.condition} />
-                      ) : (
-                        <span className="text-sm text-muted">Not inspected</span>
-                      )}
+                    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="font-bold tabular-nums">{formatDistance(distanceM)}</span>
+                      {asset.condition ? <ConditionBadge condition={asset.condition} /> : <span className="text-muted">Not inspected</span>}
                     </span>
                   </span>
                   <ChevronRight size={20} className="shrink-0 text-muted" aria-hidden />
@@ -46,73 +93,46 @@ function NearbyList({ lat, lng, attempt }: LocationState) {
               </li>
             ))}
           </ul>
-        )
-      }
+        </>
+      )}
     </Loaded>
   )
 }
 
 export function NearbyPage() {
-  const supported = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
-  const [location, setLocation] = useState<LocationState | null>(null)
-  const [locationError, setLocationError] = useState('')
-  const [request, setRequest] = useState(1)
-  const [locating, setLocating] = useState(!usingMock && supported)
+  const [attempt, setAttempt] = useState(1)
+  // `found` belongs to one attempt; until they match, the position is still being read.
+  const [found, setFound] = useState<{ attempt: number; here: GeolocationCoordinates | null }>({ attempt: 0, here: null })
+  const locating = !usingMock && supported && found.attempt !== attempt
 
   useEffect(() => {
     if (usingMock || !supported) return
     let current = true
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (!current) return
-        setLocation({ lat: coords.latitude, lng: coords.longitude, attempt: request })
-        setLocating(false)
-      },
-      () => {
-        if (!current) return
-        setLocationError('Your position is not available. Allow location access and try again.')
-        setLocating(false)
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    )
+    const finish = (here: GeolocationCoordinates | null) => current && setFound({ attempt, here })
+    navigator.geolocation.getCurrentPosition(({ coords }) => finish(coords), () => finish(null), { enableHighAccuracy: true, timeout: 10_000 })
     return () => {
       current = false
     }
-  }, [request, supported])
-
-  function refreshLocation() {
-    if (!supported) return
-    setLocating(true)
-    setLocationError('')
-    setRequest((n) => n + 1)
-  }
-
-  const actions = usingMock ? undefined : (
-    <Button variant="secondary" onClick={refreshLocation} disabled={locating || !supported}>
-      <LocateFixed size={18} aria-hidden /> {locating ? 'Finding position…' : 'Refresh location'}
-    </Button>
-  )
+  }, [attempt])
 
   return (
-    <Page title="Field update" intro="Choose the asset in front of you." actions={actions}>
+    <Page title="Field update" intro="Choose a task, or the asset in front of you.">
       <ConnectionStatus />
-      {usingMock ? (
-        <>
-          <NearbyList lat={0} lng={0} attempt={0} />
-          <SampleNote>Distances are samples. They do not use this device’s position yet.</SampleNote>
-        </>
-      ) : !supported ? (
-        <ErrorMessage message="This device does not support GPS location." />
-      ) : locationError ? (
-        <div className="space-y-3">
-          <ErrorMessage message={locationError} />
-          <Button variant="secondary" onClick={refreshLocation} disabled={locating}>Try again</Button>
-        </div>
-      ) : location ? (
-        <NearbyList {...location} />
-      ) : (
-        <Loading label="Finding your position…" />
-      )}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Tasks />
+        <Panel
+          title="Nearest assets"
+          aside={!usingMock && supported && (
+            <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)} disabled={locating}>
+              <LocateFixed size={18} aria-hidden /> {locating ? 'Finding…' : 'Refresh location'}
+            </Button>
+          )}
+        >
+          {locating ? <Loading label="Finding your position…" /> : <NearbyList here={found.here} attempt={attempt} />}
+          {usingMock && <SampleNote>Distances are samples. They do not use this device’s position.</SampleNote>}
+          <ButtonLink variant="secondary" to={paths.assets} className="mt-3 w-full">Find another asset</ButtonLink>
+        </Panel>
+      </div>
     </Page>
   )
 }

@@ -1,17 +1,19 @@
 """Real road segments read from and saved to the database (`assets.parent_id`)."""
 
 import math
+import re
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
+from app.core.auth import officers_only
 from app.core.database import Database
 from app.core.errors import not_found
 from app.features.road_segments.schemas import RoadSegment, SegmentedRoad, SegmentHistoryItem, SplitResult
 
 SEGMENT_METRES = 200
 EARTH_RADIUS_M = 6_371_008.8
-MIN_TAIL_M = 1.0
+MIN_TAIL_M = 20.0  # a shorter end joins the segment before it
 INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -39,12 +41,12 @@ def _line_length_m(line: list[tuple[float, float]]) -> float:
 
 
 def split_line_200m(line: list[tuple[float, float]], size_m: float = SEGMENT_METRES) -> list[tuple[int, int, list[tuple[float, float]]]]:
-    """Split a LineString every `size_m` metres. The last segment may be shorter."""
+    """Split a LineString every `size_m` metres. The last may be shorter, or up to 20 m longer."""
     if len(line) < 2:
         raise HTTPException(400, "This road needs at least two points to split.")
     total = _line_length_m(line)
-    if total < MIN_TAIL_M:
-        raise HTTPException(400, "This road is too short to split.")
+    if total <= size_m + MIN_TAIL_M:
+        raise HTTPException(400, f"This road is only {round(total)} m long, so it does not need to be split.")
 
     parts: list[list[tuple[float, float]]] = [[line[0]]]
     cut_marks: list[float] = [0.0]
@@ -76,57 +78,65 @@ def split_line_200m(line: list[tuple[float, float]], size_m: float = SEGMENT_MET
     ]
 
 
-def _segment_order(row: dict) -> tuple[int, str]:
-    specs = row.get("specs") or {}
-    from_m = specs.get("fromM")
-    if isinstance(from_m, (int, float)):
-        return (round(from_m), row["code"])
-    return (0, row["code"])
+def _metres(specs: dict, *names: str) -> int | None:
+    """The distance written as "200 m". The first version saved a plain number under another name."""
+    for name in names:
+        found = re.match(r"\s*(\d+)", str(specs.get(name, "")))
+        if found:
+            return int(found.group(1))
+    return None
 
 
-def _segment_history(
-    asset_uuid: str,
-    inspections: list[dict],
-    works: list[dict],
-) -> tuple[str, list[SegmentHistoryItem]]:
-    items: list[SegmentHistoryItem] = []
-    seg_inspections = [i for i in inspections if i["asset_id"] == asset_uuid]
-    for insp in seg_inspections:
-        note = (insp.get("notes") or "").strip()
-        items.append(SegmentHistoryItem(
-            kind="inspection",
-            date=_day(insp["captured_at"]),
-            title=f"Inspection ({insp['condition']})",
-            detail=note or "No notes recorded",
-        ))
+def _start(row: dict) -> int | None:
+    return _metres(row["specs"] or {}, "From", "fromM")
+
+
+def _segment_order(row: dict) -> tuple[int, int, str]:
+    return (_start(row) or 0, len(row["code"]), row["code"])
+
+
+def _segment_history(inspections: list[dict], works: list[dict]) -> tuple[str, list[SegmentHistoryItem]]:
+    """What was found last, and everything recorded for one segment, newest first."""
+    items = [
+        SegmentHistoryItem(
+            kind="inspection", date=_day(i["captured_at"]), title=f"Inspection ({i['condition']})",
+            detail=(i["notes"] or "").strip() or "No notes recorded",
+        )
+        for i in inspections
+    ]
     for w in works:
-        if w["asset_id"] != asset_uuid or w["status"] == "cancelled":
-            continue
-        when = w.get("end_date") or w.get("start_date")
-        status_text = w["status"].replace("_", " ").capitalize()
-        cost_text = f" • ₹{round(w['cost']):,}" if w.get("cost") is not None else ""
+        when = w["end_date"] or w["start_date"]
+        cost = f" • ₹{round(w['cost']):,}" if w["cost"] is not None else ""
         items.append(SegmentHistoryItem(
-            kind="work",
-            date=date.fromisoformat(when) if when else None,
-            title=w["title"],
-            detail=f"{status_text}{cost_text}",
+            kind="work", date=date.fromisoformat(when) if when else None, title=w["title"],
+            detail=f"{w['status'].replace('_', ' ').capitalize()}{cost}",
         ))
     items.sort(key=lambda item: item.date or date.min, reverse=True)
-    if seg_inspections:
-        latest = seg_inspections[0]
-        finding = (latest.get("notes") or "").strip() or f"Latest inspection: {latest['condition']}"
-    else:
-        finding = "No inspections yet"
-    return finding, items
+    if not inspections:
+        return "No inspections yet", items
+    latest = inspections[0]
+    return (latest["notes"] or "").strip() or f"Latest inspection: {latest['condition']}", items
+
+
+def _by_asset(rows: list[dict]) -> dict[str, list[dict]]:
+    found: dict[str, list[dict]] = {}
+    for row in rows:
+        found.setdefault(row["asset_id"], []).append(row)
+    return found
 
 
 def list_roads(db: Database) -> list[SegmentedRoad]:
-    roads_and_segments, panchayats, inspections, works = db.select_all(
-        ("assets_geo", {"select": "*", "type": "eq.road", "active": "is.true", "order": "code"}),
-        ("panchayats", {"select": "id,name"}),
-        ("inspections", {"select": "asset_id,condition,notes,captured_at", "order": "captured_at.desc"}),
-        ("works", {"select": "asset_id,title,status,cost,start_date,end_date"}),
+    roads_and_segments, panchayats, inspections, works = db.select_every_all(
+        ("assets_geo", {"select": "id,code,name,parent_id,panchayat_id,condition,specs,geojson", "type": "eq.road", "active": "is.true", "order": "code"}),
+        ("panchayats", {"select": "id,name", "order": "id"}),
+        ("inspections", {
+            "select": "asset_id,condition,notes,captured_at", "future_dated": "is.false", "order": "captured_at.desc,id",
+        }),
+        ("works", {
+            "select": "asset_id,title,status,cost,start_date,end_date", "status": "neq.cancelled", "order": "id",
+        }),
     )
+    inspections_of, works_of = _by_asset(inspections), _by_asset(works)
     panchayat_name = {p["id"]: p["name"] for p in panchayats}
     main_roads = [r for r in roads_and_segments if r["parent_id"] is None]
     by_parent: dict[str, list[dict]] = {}
@@ -142,12 +152,11 @@ def list_roads(db: Database) -> list[SegmentedRoad]:
         cursor = 0
         for child in children:
             seg_line = _line_points(child.get("geojson"))
-            specs = child.get("specs") or {}
-            seg_length = round(_line_length_m(seg_line)) if seg_line else 0
-            from_m = round(specs["fromM"]) if isinstance(specs.get("fromM"), (int, float)) else cursor
-            to_m = round(specs["toM"]) if isinstance(specs.get("toM"), (int, float)) else from_m + seg_length
+            from_m, to_m = _start(child), _metres(child["specs"] or {}, "To", "toM")
+            from_m = cursor if from_m is None else from_m
+            to_m = from_m + round(_line_length_m(seg_line)) if to_m is None else to_m
             cursor = to_m
-            finding, history = _segment_history(child["id"], inspections, works)
+            finding, history = _segment_history(inspections_of.get(child["id"], []), works_of.get(child["id"], []))
             segments.append(RoadSegment(
                 id=child["code"],
                 from_m=from_m,
@@ -168,38 +177,47 @@ def list_roads(db: Database) -> list[SegmentedRoad]:
     return result
 
 
+def _count_segments(db: Database, road: dict) -> int:
+    return len(db.select("assets", select="id", parent_id=f"eq.{road['id']}", active="is.true"))
+
+
 def split_road(db: Database, asset_id: str) -> SplitResult:
-    rows = db.select(
-        "assets_geo",
-        select="*",
-        code=f"eq.{asset_id}",
-        type="eq.road",
-        active="is.true",
-        parent_id="is.null",
-    )
+    """Every segment is saved or none, so a road is never left half split."""
+    officers_only(db.user, "split a road")
+    rows = db.select("assets_geo", select="*", code=f"eq.{asset_id}", type="eq.road", active="is.true")
     if not rows:
         not_found(f"road {asset_id}")
     road = rows[0]
-
-    existing = db.select("assets", select="id", parent_id=f"eq.{road['id']}", active="is.true")
-    if existing:
-        return SplitResult(created=0, total=len(existing))
-
-    road_line = _line_points(road.get("geojson"))
+    if road["parent_id"] is not None:
+        raise HTTPException(400, "This is already a segment of a road.")
+    if not road["verified"]:
+        raise HTTPException(400, "Approve this road on the asset map before you split it.")
+    if existing := _count_segments(db, road):
+        return SplitResult(created=0, total=existing)
+    road_line = _line_points(road["geojson"])
     if not road_line:
         raise HTTPException(400, "This road is not drawn as a line, so it cannot be split.")
 
-    parts = split_line_200m(road_line, SEGMENT_METRES)
-    for index, (from_m, to_m, coords) in enumerate(parts, start=1):
-        db.insert("assets", {
-            "code": f"{road['code']}-S{index}",
+    segments = [
+        {
+            "code": f"{road['code']}-S{number}",
             "type": "road",
-            "name": f"{road['name']} ({from_m}–{to_m} m)",
+            "name": f"{road['name']} ({from_m} to {to_m} m)",
             "panchayat_id": road["panchayat_id"],
             "parent_id": road["id"],
             "owner_department": road["owner_department"],
-            "geometry": {"type": "LineString", "coordinates": [list(pt) for pt in coords]},
-            "verified": False,
-            "specs": {"fromM": from_m, "toM": to_m, "segmentIndex": index},
-        })
-    return SplitResult(created=len(parts), total=len(parts))
+            "geometry": "SRID=4326;LINESTRING(" + ", ".join(f"{lng:.7f} {lat:.7f}" for lng, lat in points) + ")",
+            "low_lying": road["low_lying"],
+            "verified": True,
+            "specs": {"From": f"{from_m} m", "To": f"{to_m} m"},
+        }
+        for number, (from_m, to_m, points) in enumerate(split_line_200m(road_line), start=1)
+    ]
+    try:
+        db.insert("assets", segments)
+    except HTTPException:
+        # Someone else may have split it at the same moment. The codes are unique, so it is split once.
+        if existing := _count_segments(db, road):
+            return SplitResult(created=0, total=existing)
+        raise
+    return SplitResult(created=len(segments), total=len(segments))

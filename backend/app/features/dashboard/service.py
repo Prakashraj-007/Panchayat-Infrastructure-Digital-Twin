@@ -37,7 +37,7 @@ class Records:
         with ThreadPoolExecutor() as pool:
             assets, inspections, works, tasks, photos = pool.map(lambda q: db.select_every(q[0], **q[1]), [
                 ("assets", {
-                    "select": "id,code,name,type,condition,verified,warranty_end,inspection_every_days,"
+                    "select": "id,code,name,type,condition,parent_id,verified,warranty_end,inspection_every_days,"
                               "created_at,panchayats(name,block)",
                     "active": "is.true", "order": "name,id",
                 }),
@@ -60,6 +60,8 @@ class Records:
                 }),
             ])
         self.assets = {a["id"]: a for a in assets}
+        # The parts of a split road appear in the lists, but they are not counted as extra roads.
+        self.whole = [a for a in assets if a["parent_id"] is None]
         # Rows of an asset that is no longer active are left out everywhere.
         self.inspections, self.works, self.tasks, self.photos = (
             [r for r in rows if r["asset_id"] in self.assets] for rows in (inspections, works, tasks, photos)
@@ -151,7 +153,7 @@ class Records:
         }[kind]()
 
     def by_type(self) -> list[TypeCounts]:
-        found = Counter((a["type"], a["condition"] or "not_inspected") for a in self.assets.values())
+        found = Counter((a["type"], a["condition"] or "not_inspected") for a in self.whole)
         return [
             TypeCounts(type=kind, counts=ConditionCounts(**{c: found[kind, c] for c in ConditionCounts.model_fields}))
             for kind in get_args(AssetType)
@@ -179,7 +181,7 @@ class Records:
         )
         return [
             AreaRow(name=name, assets=count, need_repair=need[name], open_works=works[name], overdue=late[name])
-            for name, count in sorted(Counter(area_of.values()).items())
+            for name, count in sorted(Counter(a["panchayats"][level] for a in self.whole).items())
         ]
 
 
@@ -208,7 +210,7 @@ def get_summary(db: Database) -> DashboardSummary:
         if officer:
             counts |= {
                 "requests": len(requests.result()),
-                "approval": sum(not a["verified"] for a in records.assets.values()),
+                "approval": sum(not a["verified"] for a in records.whole),
                 "photos": len(records.items("photos")),
                 "duplicates": len(overlaps.result()),
                 "warranties": len(records.items("warranties")),
@@ -216,7 +218,7 @@ def get_summary(db: Database) -> DashboardSummary:
     order = ["critical", "requests", "approval", "overdue", "tasks", "photos", "duplicates", "warranties"]
     return DashboardSummary(
         counts=Counts(
-            assets=len(records.assets), need_repair=len(records.items("need-repair")),
+            assets=len(records.whole), need_repair=len(records.items("need-repair")),
             open_works=len(records.items("open-works")), warranties_ending=len(records.items("warranties")),
         ),
         by_type=records.by_type(),

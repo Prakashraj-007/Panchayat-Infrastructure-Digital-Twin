@@ -4,9 +4,7 @@ The service key skips every access rule, so this must never be used while answer
 It works only inside `python -m app.jobs`.
 """
 
-import json
-from urllib.error import HTTPError
-
+import httpx
 from fastapi import HTTPException
 
 from app.core.auth import supabase_request
@@ -48,6 +46,7 @@ class ServerDatabase(Database):
             return True
         except HTTPException as error:
             cause = error.__cause__
-            if isinstance(cause, HTTPError) and cause.code == 409 and json.load(cause).get("code") == "23505":
+            if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code == 409 \
+                    and cause.response.json().get("code") == "23505":
                 return False
             raise

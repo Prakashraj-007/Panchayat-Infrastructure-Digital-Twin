@@ -23,7 +23,8 @@ def list_assets(db: Database) -> list[MapAsset]:
     """The database returns only the assets this user may see."""
     rows, places, inspections = db.select_every_all(
         ("assets_geo", {
-            "select": "id,code,name,type,condition,panchayat_id,verified,geojson", "active": "is.true", "order": "code",
+            "select": "id,code,name,type,condition,panchayat_id,verified,geojson", "active": "is.true",
+            "parent_id": "is.null", "order": "code",  # the road segments layer draws the parts of a road
         }),
         ("panchayats", {"select": "id,name,block", "order": "id"}),
         ("inspections", {"select": "asset_id,captured_at", "future_dated": "is.false", "order": "captured_at,id"}),

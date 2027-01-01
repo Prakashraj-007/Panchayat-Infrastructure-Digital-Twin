@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { AssetTypeTag, ButtonLink, Loaded, Page } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
+import { useRole } from '@/shared/role'
 import { getPassport } from '../api'
 import { Condition } from '../components/Condition'
 import { Details } from '../components/Details'
@@ -20,6 +21,7 @@ const tabs = [
 
 export function PassportPage() {
   const { id = '' } = useParams()
+  const { role } = useRole()
   const [search, setSearch] = useSearchParams()
   const tab = search.get('tab') ?? 'details'
   // Counts saves, so the passport is loaded again after one.
@@ -33,7 +35,12 @@ export function PassportPage() {
         <Page
           title={passport.asset.name}
           intro={<span className="flex flex-wrap items-center gap-3"><AssetTypeTag type={passport.asset.type} /><Condition value={passport.asset.condition} /><span className="text-sm">{passport.asset.id}</span></span>}
-          actions={<ButtonLink variant="secondary" to={paths.assets}>All assets</ButtonLink>}
+          actions={
+            <>
+              <ButtonLink variant="secondary" to={paths.assets}>All assets</ButtonLink>
+              {(role === 'field' || role === 'panchayat') && <ButtonLink to={paths.fieldUpdateForm(passport.asset.id)}>Update condition</ButtonLink>}
+            </>
+          }
         >
           <Tabs tabs={tabs} active={tab} onChange={(t) => setSearch({ tab: t }, { replace: true })} />
           {tab === 'history' && <History passport={passport} />}

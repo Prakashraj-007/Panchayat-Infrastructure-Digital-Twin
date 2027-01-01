@@ -1,6 +1,8 @@
 const MAX_BYTES = 1.5 * 1024 * 1024
 const MAX_SIDE = 1920
 const QUALITY = 0.82
+/** What the server accepts. Other kinds are turned into JPEG. */
+const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
 
 export interface PreparedPhoto {
   file: File
@@ -28,34 +30,30 @@ function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY))
 }
 
-/** Shrinks photos larger than 1.5 MB to JPEG (max 1920 px), preserving `lastModified` for photoForm(). */
+/**
+ * Shrinks photos larger than 1.5 MB to JPEG (max 1920 px), preserving `lastModified` for photoForm().
+ * A file that is not a readable photo is refused here, because the server would refuse it later.
+ */
 export async function compressPhoto(file: File): Promise<PreparedPhoto> {
-  if (file.size <= MAX_BYTES) {
-    return { file, originalBytes: file.size, compressed: false }
-  }
-  try {
-    const image = await loadImage(file)
-    const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
-    const width = Math.max(1, Math.round(image.naturalWidth * scale))
-    const height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return { file, originalBytes: file.size, compressed: false }
-    ctx.drawImage(image, 0, 0, width, height)
-    const blob = await canvasToJpeg(canvas)
-    if (!blob || blob.size >= file.size) {
-      return { file, originalBytes: file.size, compressed: false }
-    }
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo'
-    const compressedFile = new File([blob], `${baseName}.jpg`, {
-      type: 'image/jpeg',
-      lastModified: file.lastModified,
-    })
-    return { file: compressedFile, originalBytes: file.size, compressed: true }
-  } catch {
-    return { file, originalBytes: file.size, compressed: false }
+  const image = await loadImage(file).catch(() => {
+    throw new Error('This photo could not be opened. Take it again, or choose a JPEG, PNG or WebP photo.')
+  })
+  const asItIs = { file, originalBytes: file.size, compressed: false }
+  const accepted = ACCEPTED.includes(file.type)
+  if (accepted && file.size <= MAX_BYTES) return asItIs
+
+  const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const blob = await canvasToJpeg(canvas)
+  if (accepted && (!blob || blob.size >= file.size)) return asItIs
+  if (!blob) throw new Error('This kind of photo cannot be used. Choose a JPEG, PNG or WebP photo.')
+  const name = `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`
+  return {
+    file: new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified }),
+    originalBytes: file.size, compressed: true,
   }
 }
 

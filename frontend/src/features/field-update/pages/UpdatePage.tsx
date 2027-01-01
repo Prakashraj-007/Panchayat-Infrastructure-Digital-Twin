@@ -1,252 +1,239 @@
-import { CheckCircle2, TriangleAlert } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { CheckCircle2, CloudUpload, TriangleAlert } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { photoForm } from '@/shared/api/photo'
 import { PhotoPicker } from '@/shared/components/PhotoPicker'
 import { useNotSaved } from '@/shared/components/Toast'
-import { ActionError, Button, ButtonLink, Field, Loaded, Page, Panel, Select, TextArea } from '@/shared/components/ui'
+import { ActionError, Button, ButtonLink, ConditionBadge, Field, Loaded, Page, Panel, Select, TextArea } from '@/shared/components/ui'
 import { useApi } from '@/shared/hooks/useApi'
 import { conditionLabel, conditions } from '@/shared/labels'
 import { paths } from '@/shared/paths'
 import type { Condition } from '@/shared/types'
-import { addInspectionPhoto, getUpdateForm, sendUpdate, type UpdateForm } from '../api'
-import { compressPhoto, formatBytes, type PreparedPhoto } from '../compressPhoto'
+import { usingMock, type RainOutcome, type UpdateForm } from '../api'
+import { compressPhoto, formatBytes } from '../compressPhoto'
 import { ChecklistInput } from '../components/ChecklistInput'
 import { ConnectionStatus } from '../components/ConnectionStatus'
+import { CopyNote } from '../components/CopyNote'
+import { PartPicker } from '../components/PartPicker'
 import { RepairRequestForm } from '../components/RepairRequestForm'
+import { DueText, taskLabel } from '../components/TaskText'
+import { openForm } from '../copies'
+import { submit } from '../outbox'
+import { newId } from '../phoneStore'
 
-const FRESH_MS = 5 * 60_000
+const outcomes: Record<RainOutcome, string> = { fine: 'No problem', flooded: 'Flooded', blocked: 'Blocked', damaged: 'Damaged' }
+const notice = 'flex items-start gap-2 rounded-md border p-3 text-sm'
 
-interface LocationNote {
-  attached: boolean
-  message: string
+interface ReadyPhoto {
+  file: File
+  /** Time and position, read when the photo was taken and not when it is sent. */
+  fields: Record<string, string>
+  sizeText: string
 }
 
-function describeLocation(form: FormData, capturedAtMs: number): LocationNote {
-  const lat = form.get('lat')
-  const lng = form.get('lng')
-  if (lat !== null && lng !== null) {
-    const accuracy = form.get('accuracyM')
-    const detail = accuracy !== null ? `, accurate to about ${Math.round(Number(accuracy))} m` : ''
-    return { attached: true, message: `Location and capture time recorded (${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}${detail}).` }
-  }
-  if (Date.now() - capturedAtMs >= FRESH_MS) {
-    return {
-      attached: false,
-      message: 'This photo is more than 5 minutes old, so your current location was not attached. It loses 40 trust points and will need officer review.',
-    }
-  }
-  return {
-    attached: false,
-    message: 'Location was not recorded (access may be denied or GPS is unavailable). The photo loses 40 trust points and will need officer review.',
-  }
+interface Finished {
+  inspectionId: string
+  assetId: string
+  assetName: string
+  condition: Condition
+  waiting: boolean
+  hadPhoto: boolean
 }
 
-function InspectionForm({ asset, checklist }: UpdateForm) {
+async function readPhoto(original: File): Promise<ReadyPhoto> {
+  const { file, compressed, originalBytes } = await compressPhoto(original)
+  const form = await photoForm(file)
+  form.delete('file')
+  const fields = Object.fromEntries([...form].map(([name, value]) => [name, String(value)]))
+  const sizeText = compressed ? `Made smaller: ${formatBytes(originalBytes)} to ${formatBytes(file.size)}.` : `Size: ${formatBytes(file.size)}.`
+  return { file, fields, sizeText }
+}
+
+function PhotoNote({ photo }: { photo: ReadyPhoto }) {
+  const located = 'lat' in photo.fields
+  return (
+    <p className={`${notice} ${located ? 'border-line bg-paper' : 'border-ink/30 bg-white'}`}>
+      {located
+        ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+        : <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-hidden />}
+      <span>
+        {located
+          ? `Time and position recorded, accurate to about ${Math.round(Number(photo.fields.accuracyM))} m.`
+          : 'This photo has no position, because it is an old photo or location is switched off. An officer must check it before the condition changes.'}
+        {' '}{photo.sizeText}
+      </span>
+    </p>
+  )
+}
+
+function InspectionForm({ asset, checklist, parts, tasks }: UpdateForm) {
   const notSaved = useNotSaved()
-  const [condition, setCondition] = useState<Condition>(asset.condition)
+  const taskId = useSearchParams()[0].get('task')
+  const linked = tasks.find((t) => t.id === taskId)
+  const [targetId, setTargetId] = useState(linked?.assetId ?? (parts.length ? '' : asset.id))
+  const [condition, setCondition] = useState<Condition | ''>('')
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [notes, setNotes] = useState('')
-  const [photo, setPhoto] = useState<PreparedPhoto | null>(null)
+  const [photo, setPhoto] = useState<ReadyPhoto | null>(null)
   const [photoKey, setPhotoKey] = useState(0)
-  const [compressing, setCompressing] = useState(false)
-  const [savedInspectionId, setSavedInspectionId] = useState<string | null>(null)
-  const [completedInspection, setCompletedInspection] = useState<{ id: string; condition: Condition } | null>(null)
-  const [statusMessage, setStatusMessage] = useState('')
+  const [reading, setReading] = useState(false)
+  const [skipped, setSkipped] = useState<string[]>([])
+  const [finishedTasks, setFinishedTasks] = useState<string[]>([])
+  const [outcome, setOutcome] = useState<RainOutcome | ''>('')
   const [busy, setBusy] = useState(false)
-  const [savedMessage, setSavedMessage] = useState('')
-  const [locationNote, setLocationNote] = useState<LocationNote | null>(null)
   const [error, setError] = useState('')
+  const [finished, setFinished] = useState<Finished | null>(null)
+  const newestPick = useRef(0)
+  const inFlight = useRef(false)
 
-  function toggleItem(item: string, value: boolean) {
-    setChecked((prev) => ({ ...prev, [item]: value }))
-  }
+  const target = targetId === asset.id ? asset : parts.find((p) => p.id === targetId)
+  const open = tasks.filter((t) => t.assetId === targetId && !finishedTasks.includes(t.id))
+  const closing = open.filter((t) => !skipped.includes(t.id))
+  const items = [...new Set([...checklist, ...closing.flatMap((t) => t.checklist)])]
 
   async function pickPhoto(file: File) {
+    const pick = ++newestPick.current
     setError('')
-    setSavedMessage('')
-    setLocationNote(null)
-    setCompressing(true)
-    const prepared = await compressPhoto(file)
-    setPhoto(prepared)
-    setCompressing(false)
-  }
-
-  function resetForm() {
-    setChecked({})
-    setNotes('')
     setPhoto(null)
-    setPhotoKey((k) => k + 1)
-    setSavedInspectionId(null)
+    setReading(true)
+    try {
+      const ready = await readPhoto(file)
+      if (pick === newestPick.current) setPhoto(ready)
+    } catch (cause) {
+      if (pick !== newestPick.current) return
+      setError(cause instanceof Error ? cause.message : 'This photo could not be read.')
+      setPhotoKey((k) => k + 1)
+    } finally {
+      if (pick === newestPick.current) setReading(false)
+    }
   }
 
-  function startNewInspection() {
-    resetForm()
-    setCompletedInspection(null)
-    setSavedMessage('')
-    setLocationNote(null)
-    setError('')
-  }
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (compressing) return
+    if (inFlight.current || reading || !condition || !target) return
+    if (!photo && closing.some((t) => t.kind === 'warranty')) return setError('A warranty check needs a photo.')
+    if (usingMock) return notSaved('The field update was not sent.')
+    inFlight.current = true
     setBusy(true)
     setError('')
-    setSavedMessage('')
-    setLocationNote(null)
-    setCompletedInspection(null)
-
-    const answers = Object.fromEntries(checklist.map((item) => [item, Boolean(checked[item])]))
-    let inspectionId = savedInspectionId
-
+    const inspectionId = newId()
     try {
-      if (!inspectionId) {
-        setStatusMessage('Saving inspection…')
-        const capturedAt = photo ? new Date(photo.file.lastModified).toISOString() : new Date().toISOString()
-        const result = await sendUpdate({
-          assetId: asset.id,
-          condition,
-          checklist: answers,
-          notes,
-          capturedAt,
-        })
-        if (!result.saved || !result.inspectionId) {
-          notSaved('The field update was not sent.')
-          return
-        }
-        inspectionId = result.inspectionId
-        setSavedInspectionId(inspectionId)
-      }
-
-      if (photo) {
-        setStatusMessage('Getting location and uploading photo…')
-        const form = await photoForm(photo.file)
-        const note = describeLocation(form, photo.file.lastModified)
-        setLocationNote(note)
-        await addInspectionPhoto(inspectionId, form)
-        setSavedMessage('Inspection and photo saved.')
-      } else {
-        setSavedMessage('Inspection saved without a photo.')
-      }
-
-      setCompletedInspection({ id: inspectionId, condition })
-      resetForm()
+      const result = await submit(target.name, {
+        kind: 'inspection',
+        update: {
+          id: inspectionId, assetId: target.id, condition, notes, capturedAt: new Date().toISOString(),
+          checklist: Object.fromEntries(items.map((item) => [item, Boolean(checked[item])])),
+        },
+        photo: photo && { id: newId(), file: photo.file, fields: photo.fields },
+        tasks: closing.map((t) => ({ id: t.id, outcome: t.kind === 'rain' && outcome ? outcome : null })),
+      })
+      if (result.state === 'refused' && !result.inspectionSent) return setError(result.message)
+      if (result.state === 'refused') setError(`The inspection is saved, but the photo or the task was not accepted. ${result.message}`)
+      else setFinishedTasks((done) => [...done, ...closing.map((t) => t.id)])
+      setFinished({
+        inspectionId, assetId: target.id, assetName: target.name, condition,
+        waiting: result.state === 'waiting', hadPhoto: Boolean(photo) && result.state !== 'refused',
+      })
+      setCondition('')
+      setChecked({})
+      setNotes('')
+      setOutcome('')
+      setPhoto(null)
+      setPhotoKey((k) => k + 1)
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : 'Try again.'
-      if (inspectionId && photo) {
-        setError(`The inspection is saved, but the photo failed to upload. ${reason} You can retry without creating a second inspection.`)
-      } else {
-        setError(reason)
-      }
+      setError(cause instanceof Error ? cause.message : 'The update could not be saved. Try again.')
     } finally {
-      setStatusMessage('')
+      inFlight.current = false
       setBusy(false)
     }
   }
 
-  const buttonLabel = busy
-    ? statusMessage || 'Saving…'
-    : compressing
-      ? 'Preparing photo…'
-      : savedInspectionId
-        ? 'Retry photo upload'
-        : 'Send update'
-
   return (
     <div className="space-y-6">
-      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Photo" className="space-y-3">
-          <PhotoPicker
-            key={photoKey}
-            label="Take a photo"
-            hint="Opens the camera on a phone"
-            onPick={pickPhoto}
-          />
-          {compressing && <p role="status" className="text-sm text-muted">Preparing photo…</p>}
-          {photo && !compressing && (
-            <p className="text-sm text-muted">
-              {photo.compressed
-                ? `Compressed from ${formatBytes(photo.originalBytes)} to ${formatBytes(photo.file.size)}.`
-                : `Photo size: ${formatBytes(photo.file.size)}.`}
-            </p>
-          )}
-          {!photo && !savedInspectionId && (
-            <p className="text-sm text-muted">Add a fresh photo to record GPS and update the asset’s condition.</p>
-          )}
-        </Panel>
-        <Panel title="What you see" className="space-y-4">
-          <Field label="Condition">
-            <Select name="condition" value={condition} disabled={Boolean(savedInspectionId)} onChange={(e) => setCondition(e.target.value as Condition)}>
-              {conditions.map((c) => <option key={c} value={c}>{conditionLabel[c]}</option>)}
-            </Select>
-          </Field>
-          <ChecklistInput legend="Checklist" items={checklist} values={checked} onChange={toggleItem} />
-          <Field label="Notes">
-            <TextArea
-              name="notes"
-              maxLength={2000}
-              value={notes}
-              disabled={Boolean(savedInspectionId)}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Anything else worth recording"
-            />
-          </Field>
-          {savedMessage && (
-            <p role="status" className="flex items-start gap-2 rounded-md border border-brand/30 bg-brand-soft p-3 text-sm text-brand-dark">
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />
-              <span>
-                {savedMessage} View it in the{' '}
-                <Link to={paths.asset(asset.id)} className="font-semibold underline">asset passport</Link>, request a repair below, or submit another update.
-              </span>
-            </p>
-          )}
-          {locationNote && (
-            <p
-              role="status"
-              className={
-                locationNote.attached
-                  ? 'flex items-start gap-2 rounded-md border border-line bg-paper p-3 text-sm text-ink'
-                  : 'flex items-start gap-2 rounded-md border border-poor/40 bg-white p-3 text-sm text-ink'
-              }
-            >
-              {locationNote.attached
-                ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
-                : <TriangleAlert size={18} className="mt-0.5 shrink-0 text-poor" aria-hidden />}
-              <span>{locationNote.message}</span>
-            </p>
-          )}
-          <ActionError message={error} />
-          <Button type="submit" className="w-full" disabled={busy || compressing}>
-            {buttonLabel}
-          </Button>
-          {savedInspectionId && (
-            <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={startNewInspection}>
-              Start a new inspection
-            </Button>
-          )}
-        </Panel>
-      </form>
-      {completedInspection && (
-        <RepairRequestForm
-          key={completedInspection.id}
-          assetId={asset.id}
-          inspectionId={completedInspection.id}
-          defaultSeverity={completedInspection.condition}
-        />
+      {finished && (
+        <div className="space-y-6">
+          <p role="status" className={`${notice} border-brand/30 bg-brand-soft text-brand-dark`}>
+            {finished.waiting ? <CloudUpload size={18} className="mt-0.5 shrink-0" aria-hidden /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden />}
+            <span>
+              {finished.waiting
+                ? `Kept on this phone: ${finished.assetName}. It is sent when the network returns.`
+                : <>Inspection saved: <Link to={paths.asset(finished.assetId)} className="font-semibold underline">{finished.assetName}</Link>.</>}
+              {!finished.hadPhoto && ' Without an accepted photo, the recorded condition does not change.'}
+            </span>
+          </p>
+          <RepairRequestForm key={finished.inspectionId} assetName={finished.assetName} inspectionId={finished.inspectionId} condition={finished.condition} />
+          <h2 className="text-xl font-semibold">Another update for {asset.name}</h2>
+        </div>
       )}
+      <form onSubmit={save} className="space-y-6">
+        {parts.length > 0 && <PartPicker roadId={asset.id} parts={parts} value={targetId} disabled={busy} onChange={setTargetId} />}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Panel title="Photo" className="space-y-3">
+            <PhotoPicker key={photoKey} label="Take a photo" hint="Stand close to the asset and switch on location" onPick={(file) => void pickPhoto(file)} />
+            {reading && <p role="status" className="text-sm text-muted">Reading the photo and your position…</p>}
+            {photo && <PhotoNote photo={photo} />}
+            {!photo && !reading && <p className="text-sm text-muted">The recorded condition changes only with a photo taken at the asset.</p>}
+          </Panel>
+          <Panel title="What you see" className="space-y-4">
+            <Field label="Condition">
+              <Select name="condition" required value={condition} disabled={busy} onChange={(e) => setCondition(e.target.value as Condition)}>
+                <option value="">Choose what you see now</option>
+                {conditions.map((c) => <option key={c} value={c}>{conditionLabel[c]}</option>)}
+              </Select>
+            </Field>
+            {target && (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                Recorded until now: {target.condition ? <ConditionBadge condition={target.condition} /> : 'not inspected'}
+              </p>
+            )}
+            <ChecklistInput legend="Checklist" items={items} values={checked} onChange={(item, value) => setChecked((now) => ({ ...now, [item]: value }))} />
+            <Field label="Notes">
+              <TextArea name="notes" maxLength={2000} value={notes} disabled={busy} onChange={(e) => setNotes(e.target.value)} placeholder="Anything else worth recording" />
+            </Field>
+            {open.length > 0 && (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm font-semibold">This inspection finishes</legend>
+                {open.map((task) => (
+                  <label key={task.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-5 shrink-0 accent-brand"
+                      checked={!skipped.includes(task.id)}
+                      onChange={(e) => setSkipped((now) => (e.target.checked ? now.filter((id) => id !== task.id) : [...now, task.id]))}
+                    />
+                    <span>
+                      <span className="block">{taskLabel[task.kind]}: {task.reason}</span>
+                      <span className="block text-sm"><DueText task={task} /></span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {closing.some((t) => t.kind === 'rain') && (
+              <Field label="After the rain">
+                <Select required value={outcome} onChange={(e) => setOutcome(e.target.value as RainOutcome)}>
+                  <option value="">Choose what you found</option>
+                  {Object.entries(outcomes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </Select>
+              </Field>
+            )}
+            <ActionError message={error} />
+            <Button type="submit" className="w-full" disabled={busy || reading}>{busy ? 'Saving…' : reading ? 'Reading the photo…' : 'Save update'}</Button>
+          </Panel>
+        </div>
+      </form>
     </div>
   )
 }
 
 export function UpdatePage() {
   const { id = '' } = useParams()
-
   return (
-    <Loaded result={useApi(id, () => getUpdateForm(id))}>
-      {(form) => (
+    <Loaded result={useApi(id, () => openForm(id))}>
+      {({ data: form, savedAt }) => (
         <Page title={form.asset.name} intro={form.asset.id} actions={<ButtonLink variant="secondary" to={paths.asset(form.asset.id)}>Open passport</ButtonLink>}>
           <ConnectionStatus />
+          <CopyNote savedAt={savedAt} />
           <InspectionForm key={form.asset.id} {...form} />
         </Page>
       )}

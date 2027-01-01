@@ -18,7 +18,8 @@ def list_models(db: Database) -> list[AssetModel]:
     """The database returns only the assets this user may see."""
     rows, places = db.select_every_all(
         ("assets_geo", {
-            "select": "id,code,name,type,condition,panchayat_id,specs,geojson", "active": "is.true", "order": "code",
+            "select": "id,code,name,type,condition,panchayat_id,specs,geojson", "active": "is.true",
+            "parent_id": "is.null", "order": "code",  # the parts of a road would lie on top of it
         }),
         ("panchayats", {"select": "id,name", "order": "id"}),
     )
