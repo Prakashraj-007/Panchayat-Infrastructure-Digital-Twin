@@ -312,7 +312,7 @@ The first four are in `docs/schema.sql`. A database made before them needs `docs
 2. It also lists the nearest assets by GPS.
 3. Staff pick one and take a photo with the live camera.
 4. The app records location, accuracy and time.
-5. For a road, the app suggests the nearest segment and staff confirm it.
+5. For a road, the photo's position chooses the segment and staff can correct it.
 6. Staff tick a short checklist and choose the condition.
 7. **New:** if there is a defect, staff tap **Request repair**, add a description and severity, and send.
 8. For a finished repair, staff take "after" photos.
@@ -369,11 +369,12 @@ Tank and road come from the project workflow. The others are suggestions to conf
 
 **Flow**
 1. Choose a road drawn as a line.
-2. The app splits it every **200 m** (**New**; the first guide said 500 m as an example).
+2. The app splits it by itself when an officer adds or approves it, every **200 m** (**New**; the first guide said 500 m as an example).
 3. The last segment can be shorter. An end under 20 m joins the segment before it. A 1.1 km road gives five segments of 200 m and one of 100 m.
 4. Each segment is saved as a road asset whose `parent_id` is the main road.
-5. Inspections and works attach to a segment.
+5. Inspections and works attach to a segment. The position of the inspection photo chooses the segment, and staff can correct it.
 6. The map colours each segment by its condition.
+7. The road stays **one asset** with one passport. It shows the worst condition of its segments.
 
 **Tech:** PostGIS `ST_LineSubstring`, MapLibre line layers.
 
@@ -405,7 +406,7 @@ Tank and road come from the project workflow. The others are suggestions to conf
 3. Clicking an asset opens a summary and a link to its passport.
 4. **Add asset:** staff stand at the asset, use GPS (or tap the map), choose the type, enter details, add photos (**New**) and save.
 5. The app fills in the usual inspection interval. The user can change it (**New**).
-6. Roads and drains are drawn as lines, ponds as areas, others as points.
+6. Roads and drains are drawn as lines, ponds as areas, others as points. A road follows the real road on the map, and can be saved as one asset or as separate assets between junctions.
 7. Assets added by field staff stay unverified until an officer approves.
 8. **New, CSV upload:** an officer chooses a file, sees which rows are good and which have errors, then saves the good rows.
 

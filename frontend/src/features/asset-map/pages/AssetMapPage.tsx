@@ -77,7 +77,7 @@ function AssetMap({ assets: loaded }: { assets: MapAsset[] }) {
       </aside>
       <MapContainer className="min-h-0 flex-1" pins={shown} layers={layers} fitTo={fitTo} selectedId={open?.id} onPinClick={(a) => setSelected(a.id)}
         onLayerClick={(layer, { id }) => { if (layer === SHAPES) setSelected(String(id)) }}>
-        {open && <SelectedAsset key={open.id} asset={open} onClose={() => setSelected(null)} onApproved={() => setApproved((ids) => [...ids, open.id])} />}
+        {open && <SelectedAsset key={open.id} asset={open} onClose={() => setSelected(null)} onApproved={() => { setApproved((ids) => [...ids, open.id]); extra.reload() }} />}
       </MapContainer>
     </div>
   )

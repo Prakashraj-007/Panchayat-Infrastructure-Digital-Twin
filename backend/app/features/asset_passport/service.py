@@ -10,6 +10,7 @@ from app.core.errors import not_found
 from app.core.overlaps import Overlap, find_overlaps, need_reason
 from app.core.photos import save_photo
 from app.core.places import position
+from app.core.roads import SEGMENTS, include_segments
 from app.core.schemas import Saved, WorkKind
 from app.features.asset_passport.schemas import (
     Approval, CloseRepair, Inspection, NewRepair, OldRecord, OldRecordLink, Passport, PassportAsset, Photo,
@@ -67,21 +68,41 @@ def _by_id(panchayats: list[dict]) -> dict:
 
 
 def list_assets(db: Database) -> list[PassportAsset]:
-    rows, panchayats, inspections, works = db.select_all(
+    rows, panchayats, inspections, works, segments = db.select_all(
         ("assets_geo", {"select": "*", "active": "is.true", "parent_id": "is.null", "order": "code"}),
         PANCHAYATS,
         ("inspections", {"select": "asset_id,captured_at,future_dated"}),
         ("works", {"select": "asset_id,work_type,contractor,cost"}),
+        SEGMENTS,
     )
+    road_of = include_segments(rows, segments)
+    for i in inspections:
+        i["asset_id"] = road_of.get(i["asset_id"], i["asset_id"])
     return [_asset(row, _by_id(panchayats), inspections, works) for row in rows]
 
 
+def _part(segment: dict | None) -> str | None:
+    """Where on the road a segment is, for example "200 m to 400 m"."""
+    specs = (segment or {}).get("specs") or {}
+    return f"{specs['From']} to {specs['To']}" if "From" in specs and "To" in specs else segment and segment["name"]
+
+
 def get_passport(db: Database, asset_id: str) -> Passport:
+    """A road has one passport, with everything recorded on its segments. A segment's id opens its road."""
     rows = db.select("assets_geo", select="*", code=f"eq.{asset_id}")
     if not rows:
         not_found(f"asset {asset_id}")
     row = rows[0]
-    mine = f"eq.{row['id']}"
+    if row["parent_id"]:
+        row = db.select("assets_geo", select="*", id=f"eq.{row['parent_id']}")[0]
+    asset_id = row["code"]
+    segments = {
+        s["id"]: s for s in db.select(
+            "assets", select="id,parent_id,name,condition,specs", parent_id=f"eq.{row['id']}", active="is.true", order="id",
+        )
+    } if row["type"] == "road" else {}
+    include_segments([row], list(segments.values()))
+    mine = f"in.({','.join([row['id'], *segments])})"
     inspections, works, records, photos, panchayats = db.select_all(
         ("inspections", {"select": "*", "asset_id": mine, "order": "captured_at.desc"}),
         ("works", {"select": "*", "asset_id": mine, "order": "start_date.desc.nullslast"}),
@@ -93,14 +114,16 @@ def get_passport(db: Database, asset_id: str) -> Passport:
         ("photos", {"select": "*", "asset_id": mine, "order": "captured_at.desc"}),
         PANCHAYATS,
     )
-    names = _staff(db, p_asset=row["id"])
+    # Without an asset the database names everyone whose work this user may see, which covers the segments.
+    names = _staff(db) if segments else _staff(db, p_asset=row["id"])
+    whole = [{**i, "asset_id": row["id"]} for i in inspections]
     return Passport(
-        asset=_asset(row, _by_id(panchayats), inspections, works),
+        asset=_asset(row, _by_id(panchayats), whole, works),
         inspections=[
             Inspection(
                 id=i["id"], asset_id=asset_id, date=_day(i["captured_at"]),
                 inspector=names.get(i["inspected_by"], "Another staff member"),
-                condition=i["condition"], notes=i["notes"] or "",
+                condition=i["condition"], notes=i["notes"] or "", part=_part(segments.get(i["asset_id"])),
             )
             for i in inspections
         ],
@@ -110,7 +133,7 @@ def get_passport(db: Database, asset_id: str) -> Passport:
                 status=w["status"], warranty_ends_on=w["warranty_end"], decision_reason=w["decision_reason"],
                 started_on=w["start_date"], completed_on=w["end_date"],
                 cost=None if w["cost"] is None else round(w["cost"]),
-                contractor=w["contractor"], scheme=None,
+                contractor=w["contractor"], scheme=None, part=_part(segments.get(w["asset_id"])),
             )
             for w in works
             if w["status"] != "cancelled"

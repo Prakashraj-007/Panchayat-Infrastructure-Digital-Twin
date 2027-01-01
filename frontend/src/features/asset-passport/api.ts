@@ -1,6 +1,6 @@
 import { api } from '@/shared/api/client'
 import { photoForm } from '@/shared/api/photo'
-import type { Asset, AssetType, Condition, Inspection, Overlap, Work, WorkKind } from '@/shared/types'
+import type { Asset, AssetType, Condition, Inspection as BaseInspection, Overlap, Work, WorkKind } from '@/shared/types'
 import * as mock from './mock'
 
 /** An asset from the database, where some facts may not be recorded yet. */
@@ -12,6 +12,9 @@ export type PassportAsset = Omit<Asset, 'condition' | 'builtOn' | 'lastInspected
   cost: number | null
 }
 
+/** `part` says which 200 m of a road it was, for example "200 m to 400 m". Empty for the whole asset. */
+export type Inspection = BaseInspection & { part: string | null }
+
 export type WorkStatus = 'proposed' | 'approved' | 'in_progress' | 'awaiting_check' | 'completed'
 
 export type PassportWork = Omit<Work, 'status' | 'startedOn' | 'cost' | 'contractor' | 'scheme'> & {
@@ -22,6 +25,7 @@ export type PassportWork = Omit<Work, 'status' | 'startedOn' | 'cost' | 'contrac
   scheme: string | null
   warrantyEndsOn: string | null
   decisionReason: string | null
+  part: string | null
 }
 
 export interface Photo {

@@ -17,7 +17,10 @@ export function distanceToLine([lng, lat]: LngLat, line: LngLat[]): number {
   return best
 }
 
-/** The road part closest to the user, and how far away it is. */
+/** A photo further than this from a road was not taken on it. */
+export const ON_ROAD_M = 50
+
+/** The road part closest to a position, and how far away it is. */
 export function nearestPart(here: LngLat, parts: RoadPart[]): { part: RoadPart; metres: number } | null {
   const found = parts.map((part) => ({ part, metres: Math.round(distanceToLine(here, part.line)) }))
   return found.sort((a, b) => a.metres - b.metres)[0] ?? null

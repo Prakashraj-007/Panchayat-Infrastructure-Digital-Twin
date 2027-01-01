@@ -25,6 +25,7 @@ class Inspection(ApiModel):
     inspector: str
     condition: Condition
     notes: str
+    part: str | None  # for a road: which segment, or empty for the whole road
 
 
 class Work(ApiModel):
@@ -40,6 +41,7 @@ class Work(ApiModel):
     scheme: str | None
     warranty_ends_on: date | None
     decision_reason: str | None
+    part: str | None
 
 
 class Photo(ApiModel):

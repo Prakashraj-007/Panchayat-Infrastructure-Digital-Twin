@@ -19,6 +19,7 @@ import { RepairRequestForm } from '../components/RepairRequestForm'
 import { DueText, taskLabel } from '../components/TaskText'
 import { openForm } from '../copies'
 import { submit } from '../outbox'
+import { nearestPart, ON_ROAD_M } from '../nearestPart'
 import { newId } from '../phoneStore'
 
 const outcomes: Record<RainOutcome, string> = { fine: 'No problem', flooded: 'Flooded', blocked: 'Blocked', damaged: 'Damaged' }
@@ -76,6 +77,7 @@ function InspectionForm({ asset, checklist, parts, tasks }: UpdateForm) {
   const [notes, setNotes] = useState('')
   const [photo, setPhoto] = useState<ReadyPhoto | null>(null)
   const [photoKey, setPhotoKey] = useState(0)
+  const [partNote, setPartNote] = useState('')
   const [reading, setReading] = useState(false)
   const [skipped, setSkipped] = useState<string[]>([])
   const [finishedTasks, setFinishedTasks] = useState<string[]>([])
@@ -91,14 +93,31 @@ function InspectionForm({ asset, checklist, parts, tasks }: UpdateForm) {
   const closing = open.filter((t) => !skipped.includes(t.id))
   const items = [...new Set([...checklist, ...closing.flatMap((t) => t.checklist)])]
 
+  /** The photo's position says which 200 m of the road it shows. The user can still change it. */
+  function choosePart(fields: Record<string, string>) {
+    if (!parts.length) return
+    if (!('lat' in fields)) return setPartNote('This photo has no position. Choose the part of the road yourself.')
+    const near = nearestPart([Number(fields.lng), Number(fields.lat)], parts)
+    if (!near || near.metres > ON_ROAD_M) {
+      return setPartNote(`This photo was taken about ${near?.metres ?? 0} m from this road. Check that it is the right road, then choose the part yourself.`)
+    }
+    // A task for the whole road can only be finished by an inspection of the whole road.
+    if (linked?.assetId === asset.id && !finishedTasks.includes(linked.id)) return setPartNote(`This task is for the whole road. The photo was taken at ${near.part.name}.`)
+    setTargetId(near.part.id)
+    setPartNote(`Chosen from the photo's position: ${near.part.name}. Change it below if it is wrong.`)
+  }
+
   async function pickPhoto(file: File) {
     const pick = ++newestPick.current
     setError('')
     setPhoto(null)
+    setPartNote('')
     setReading(true)
     try {
       const ready = await readPhoto(file)
-      if (pick === newestPick.current) setPhoto(ready)
+      if (pick !== newestPick.current) return
+      setPhoto(ready)
+      choosePart(ready.fields)
     } catch (cause) {
       if (pick !== newestPick.current) return
       setError(cause instanceof Error ? cause.message : 'This photo could not be read.')
@@ -139,6 +158,8 @@ function InspectionForm({ asset, checklist, parts, tasks }: UpdateForm) {
       setNotes('')
       setOutcome('')
       setPhoto(null)
+      setPartNote('')
+      if (parts.length) setTargetId('') // the next photo may show another part
       setPhotoKey((k) => k + 1)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The update could not be saved. Try again.')
@@ -166,7 +187,7 @@ function InspectionForm({ asset, checklist, parts, tasks }: UpdateForm) {
         </div>
       )}
       <form onSubmit={save} className="space-y-6">
-        {parts.length > 0 && <PartPicker roadId={asset.id} parts={parts} value={targetId} disabled={busy} onChange={setTargetId} />}
+        {parts.length > 0 && <PartPicker roadId={asset.id} parts={parts} value={targetId} disabled={busy} fromPhoto={partNote} onChange={setTargetId} />}
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <Panel title="Photo" className="space-y-3">
             <PhotoPicker key={photoKey} label="Take a photo" hint="Stand close to the asset and switch on location" onPick={(file) => void pickPhoto(file)} />

@@ -89,6 +89,8 @@ export type MapPin = Pick<Asset, 'id' | 'name' | 'type' | 'lng' | 'lat'> & { con
 export interface MapLayerDefinition {
   id: string
   label: string
+  /** On when the map opens. */
+  startsOn?: boolean
   load: () => Promise<MapLayer>
 }
 

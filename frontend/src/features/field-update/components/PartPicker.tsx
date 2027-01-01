@@ -3,12 +3,14 @@ import { Field, Panel, Select } from '@/shared/components/ui'
 import type { RoadPart } from '../api'
 import { nearestPart } from '../nearestPart'
 
-/** For a split road: which 200 m the user stands on. GPS suggests one and the user confirms it. */
-export function PartPicker({ roadId, parts, value, disabled, onChange }: {
+/** For a split road: which 200 m is inspected. The photo's position chooses it; before a photo, GPS suggests one. */
+export function PartPicker({ roadId, parts, value, disabled, fromPhoto, onChange }: {
   roadId: string
   parts: RoadPart[]
   value: string
   disabled: boolean
+  /** What the newest photo's position says. Empty before a photo. */
+  fromPhoto: string
   onChange: (id: string) => void
 }) {
   const [near, setNear] = useState<ReturnType<typeof nearestPart>>(null)
@@ -26,7 +28,8 @@ export function PartPicker({ roadId, parts, value, disabled, onChange }: {
 
   return (
     <Panel title="Which part of the road?" className="space-y-3">
-      {near && (
+      {fromPhoto && <p role="status" className="rounded-md bg-brand-soft p-3 text-sm text-brand-dark">{fromPhoto}</p>}
+      {near && !fromPhoto && (
         <p className="text-sm">
           {near.metres <= 100
             ? <>GPS puts you nearest to <b>{near.part.name}</b>.</>

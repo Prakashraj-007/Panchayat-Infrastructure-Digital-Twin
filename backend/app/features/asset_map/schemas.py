@@ -39,13 +39,32 @@ class NewAsset(ApiModel):
     name: str = Field(min_length=1, max_length=200, pattern=r"\S")
     type: AssetType
     panchayat_id: UUID
-    points: list[tuple[Lng, Lat]] = Field(min_length=1, max_length=500)
+    points: list[tuple[Lng, Lat]] = Field(min_length=1, max_length=5000)
+    cut_at: list[int] = Field(default=[], max_length=50)  # road only: positions in `points` where a new asset starts
     inspection_every_days: int | None = Field(default=None, ge=1, le=3650)  # empty = no routine inspections
     sizes: dict[str, float] = {}  # such as height_m; the allowed ones are in sizes.py
 
 
+class RoadPoints(ApiModel):
+    points: list[tuple[Lng, Lat]] = Field(min_length=2, max_length=25)
+
+
+class Junction(ApiModel):
+    index: int  # position in the line
+    at_m: int  # metres from the start of the road
+    ways: int  # how many roads meet here; 4 is a crossroads
+
+
+class RoadPath(ApiModel):
+    line: list[tuple[float, float]]
+    length_m: int
+    junctions: list[Junction]
+
+
 class NewAssetSaved(Saved):
-    id: str
+    id: str  # the first one, when a road was saved as several assets
+    ids: list[str]
+    segments: int  # how many 200 m segments were made
     verified: bool
 
 

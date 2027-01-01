@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from app.core.auth import current_user
 from app.core.database import Database, get_db
 from app.core.schemas import Saved
-from app.features.asset_map import csv_import, service
-from app.features.asset_map.schemas import ImportResult, MapAsset, NewAsset, NewAssetSaved, Panchayat
+from app.features.asset_map import csv_import, road_path, service
+from app.features.asset_map.schemas import ImportResult, MapAsset, NewAsset, NewAssetSaved, Panchayat, RoadPath, RoadPoints
 
 router = APIRouter(dependencies=[Depends(current_user)])
 
@@ -17,6 +17,12 @@ def get_assets(db: Database = Depends(get_db)) -> list[MapAsset]:
 @router.post("/assets")
 def post_asset(asset: NewAsset, db: Database = Depends(get_db)) -> NewAssetSaved:
     return service.add_asset(db, asset)
+
+
+@router.post("/road-path")
+def post_road_path(marked: RoadPoints) -> RoadPath:
+    """The real shape of the road through the marked points. It saves nothing."""
+    return road_path.fit_road(marked.points)
 
 
 @router.post("/assets/{asset_id}/verify")

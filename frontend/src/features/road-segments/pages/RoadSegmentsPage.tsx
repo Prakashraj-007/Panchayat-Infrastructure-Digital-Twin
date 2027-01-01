@@ -101,9 +101,9 @@ function Segments({ roads, start, onChanged }: {
         <ConditionKey />
         {road.segments.length === 0 ? (
           <div className="space-y-3 rounded-md border border-line bg-paper p-3">
-            <p className="text-sm text-muted">This road has not been split into 200 m segments yet.</p>
+            <p className="text-sm text-muted">This road has no 200 m segments. New roads get them by themselves when an officer adds or approves them. A road up to 220 m long stays whole.</p>
             {role === 'field' ? (
-              <p className="text-sm text-muted">An officer can split it.</p>
+              <p className="text-sm text-muted">An officer can split an older road.</p>
             ) : (
               <Button onClick={() => void handleSplit()} disabled={splitting} className="w-full">
                 {splitting ? 'Splitting road…' : 'Split into 200 m segments'}
@@ -138,7 +138,7 @@ function Segments({ roads, start, onChanged }: {
         <ActionError message={error} />
         {selectedSegment && (
           <section className="space-y-2 rounded-md border border-line bg-paper p-3">
-            <h2 className="text-sm font-semibold">{selectedSegment.id} history</h2>
+            <h2 className="text-sm font-semibold">{selectedSegment.fromM} to {selectedSegment.toM} m: history</h2>
             {selectedSegment.history.length === 0 ? (
               <p className="text-sm text-muted">No inspections or works recorded for this segment yet.</p>
             ) : (
@@ -153,9 +153,6 @@ function Segments({ roads, start, onChanged }: {
                 ))}
               </ul>
             )}
-            <ButtonLink variant="secondary" to={paths.asset(selectedSegment.id)} className="w-full">
-              Open segment passport
-            </ButtonLink>
           </section>
         )}
         <ButtonLink variant="secondary" to={paths.asset(road.assetId)} className="w-full">Open road passport</ButtonLink>

@@ -2,6 +2,7 @@ import { api } from '@/shared/api/client'
 import type { Geometry } from 'geojson'
 import type { Asset, AssetType, Condition, LngLat } from '@/shared/types'
 import * as mock from './mock'
+import { straightPath } from './straightPath'
 
 export interface MapAsset extends Pick<Asset, 'id' | 'name' | 'type' | 'block' | 'panchayat' | 'lng' | 'lat'> {
   /** Empty until the first inspection. */
@@ -33,6 +34,8 @@ export interface NewAsset {
   panchayatId: string
   /** One point, or the corners of a road, drain or pond in order. */
   points: LngLat[]
+  /** Roads only: positions in `points` where a new asset starts. Empty saves one asset. */
+  cutAt: number[]
   /** Empty means no routine inspections. */
   inspectionEveryDays: number | null
   /** Only the sizes that were filled in, such as `height_m`. */
@@ -41,14 +44,36 @@ export interface NewAsset {
 
 export interface NewAssetSaved {
   saved: boolean
+  /** The first one, when a road was saved as several assets. */
   id: string
+  ids: string[]
+  /** How many 200 m segments were made. */
+  segments: number
   verified: boolean
+}
+
+/** A place where the road can be separated into two assets. */
+export interface Junction {
+  /** Position in the line. */
+  index: number
+  /** Metres from the start of the road. */
+  atM: number
+  /** How many roads meet here. 4 is a crossroads. */
+  ways: number
+}
+
+export interface RoadPath {
+  line: LngLat[]
+  lengthM: number
+  junctions: Junction[]
 }
 
 export const getAssets = () => api.get<MapAsset[]>('/asset-map/assets', () => mock.assets)
 export const getPanchayats = () => api.get<Panchayat[]>('/asset-map/panchayats', () => mock.panchayats)
 export const addAsset = (asset: NewAsset) =>
-  api.post<NewAssetSaved>('/asset-map/assets', asset, () => ({ saved: false, id: '', verified: false }))
+  api.post<NewAssetSaved>('/asset-map/assets', asset, () => ({ saved: false, id: '', ids: [], segments: 0, verified: false }))
+/** The real shape of the road through the marked points. Sample data has straight lines only. */
+export const getRoadPath = (points: LngLat[]) => api.post<RoadPath>('/asset-map/road-path', { points }, () => straightPath(points))
 export const approveAsset = (id: string) =>
   api.post<{ saved: boolean }>(`/asset-map/assets/${encodeURIComponent(id)}/verify`, {}, () => ({ saved: false }))
 

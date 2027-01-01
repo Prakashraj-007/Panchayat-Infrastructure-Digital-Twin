@@ -1,6 +1,5 @@
 """Real road segments read from and saved to the database (`assets.parent_id`)."""
 
-import math
 import re
 from datetime import date, datetime, timedelta, timezone
 
@@ -9,73 +8,14 @@ from fastapi import HTTPException
 from app.core.auth import officers_only
 from app.core.database import Database
 from app.core.errors import not_found
+from app.core.roads import line_length_m, line_points, save_segments
 from app.features.road_segments.schemas import RoadSegment, SegmentedRoad, SegmentHistoryItem, SplitResult
 
-SEGMENT_METRES = 200
-EARTH_RADIUS_M = 6_371_008.8
-MIN_TAIL_M = 20.0  # a shorter end joins the segment before it
 INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
 def _day(timestamp: str) -> date:
     return datetime.fromisoformat(timestamp).astimezone(INDIA).date()
-
-
-def _haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
-    lng1, lat1 = math.radians(a[0]), math.radians(a[1])
-    lng2, lat2 = math.radians(b[0]), math.radians(b[1])
-    dlat = lat2 - lat1
-    dlng = lng2 - lng1
-    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
-    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
-
-
-def _line_points(geojson: dict | None) -> list[tuple[float, float]]:
-    if not geojson or geojson.get("type") != "LineString":
-        return []
-    return [(float(p[0]), float(p[1])) for p in geojson.get("coordinates", []) if len(p) >= 2]
-
-
-def _line_length_m(line: list[tuple[float, float]]) -> float:
-    return sum(_haversine_m(line[i - 1], line[i]) for i in range(1, len(line)))
-
-
-def split_line_200m(line: list[tuple[float, float]], size_m: float = SEGMENT_METRES) -> list[tuple[int, int, list[tuple[float, float]]]]:
-    """Split a LineString every `size_m` metres. The last may be shorter, or up to 20 m longer."""
-    if len(line) < 2:
-        raise HTTPException(400, "This road needs at least two points to split.")
-    total = _line_length_m(line)
-    if total <= size_m + MIN_TAIL_M:
-        raise HTTPException(400, f"This road is only {round(total)} m long, so it does not need to be split.")
-
-    parts: list[list[tuple[float, float]]] = [[line[0]]]
-    cut_marks: list[float] = [0.0]
-    walked = 0.0
-    next_cut = size_m
-
-    for i in range(1, len(line)):
-        a, b = line[i - 1], line[i]
-        step = _haversine_m(a, b)
-        if step <= 0:
-            continue
-        while next_cut < total - MIN_TAIL_M and walked + step >= next_cut:
-            t = (next_cut - walked) / step
-            cut = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-            if parts[-1][-1] != cut:
-                parts[-1].append(cut)
-            parts.append([cut])
-            cut_marks.append(next_cut)
-            next_cut += size_m
-        if parts[-1][-1] != b:
-            parts[-1].append(b)
-        walked += step
-
-    cut_marks.append(total)
-    return [
-        (round(cut_marks[idx]), round(cut_marks[idx + 1]), pts)
-        for idx, pts in enumerate(parts)
-        if len(pts) >= 2
-    ]
 
 
 def _metres(specs: dict, *names: str) -> int | None:
@@ -146,15 +86,15 @@ def list_roads(db: Database) -> list[SegmentedRoad]:
 
     result: list[SegmentedRoad] = []
     for road in main_roads:
-        road_line = _line_points(road.get("geojson"))
+        road_line = line_points(road.get("geojson"))
         children = sorted(by_parent.get(road["id"], []), key=_segment_order)
         segments: list[RoadSegment] = []
         cursor = 0
         for child in children:
-            seg_line = _line_points(child.get("geojson"))
+            seg_line = line_points(child.get("geojson"))
             from_m, to_m = _start(child), _metres(child["specs"] or {}, "To", "toM")
             from_m = cursor if from_m is None else from_m
-            to_m = from_m + round(_line_length_m(seg_line)) if to_m is None else to_m
+            to_m = from_m + round(line_length_m(seg_line)) if to_m is None else to_m
             cursor = to_m
             finding, history = _segment_history(inspections_of.get(child["id"], []), works_of.get(child["id"], []))
             segments.append(RoadSegment(
@@ -170,19 +110,15 @@ def list_roads(db: Database) -> list[SegmentedRoad]:
             asset_id=road["code"],
             name=road["name"],
             panchayat=panchayat_name.get(road["panchayat_id"], ""),
-            length_m=round(_line_length_m(road_line)) if road_line else cursor,
+            length_m=round(line_length_m(road_line)) if road_line else cursor,
             line=road_line,
             segments=segments,
         ))
     return result
 
 
-def _count_segments(db: Database, road: dict) -> int:
-    return len(db.select("assets", select="id", parent_id=f"eq.{road['id']}", active="is.true"))
-
-
 def split_road(db: Database, asset_id: str) -> SplitResult:
-    """Every segment is saved or none, so a road is never left half split."""
+    """For roads saved before they were split by themselves. Every segment is saved or none."""
     officers_only(db.user, "split a road")
     rows = db.select("assets_geo", select="*", code=f"eq.{asset_id}", type="eq.road", active="is.true")
     if not rows:
@@ -191,33 +127,11 @@ def split_road(db: Database, asset_id: str) -> SplitResult:
     if road["parent_id"] is not None:
         raise HTTPException(400, "This is already a segment of a road.")
     if not road["verified"]:
-        raise HTTPException(400, "Approve this road on the asset map before you split it.")
-    if existing := _count_segments(db, road):
-        return SplitResult(created=0, total=existing)
-    road_line = _line_points(road["geojson"])
+        raise HTTPException(400, "Approve this road on the asset map. It is then split by itself.")
+    road_line = line_points(road["geojson"])
     if not road_line:
         raise HTTPException(400, "This road is not drawn as a line, so it cannot be split.")
-
-    segments = [
-        {
-            "code": f"{road['code']}-S{number}",
-            "type": "road",
-            "name": f"{road['name']} ({from_m} to {to_m} m)",
-            "panchayat_id": road["panchayat_id"],
-            "parent_id": road["id"],
-            "owner_department": road["owner_department"],
-            "geometry": "SRID=4326;LINESTRING(" + ", ".join(f"{lng:.7f} {lat:.7f}" for lng, lat in points) + ")",
-            "low_lying": road["low_lying"],
-            "verified": True,
-            "specs": {"From": f"{from_m} m", "To": f"{to_m} m"},
-        }
-        for number, (from_m, to_m, points) in enumerate(split_line_200m(road_line), start=1)
-    ]
-    try:
-        db.insert("assets", segments)
-    except HTTPException:
-        # Someone else may have split it at the same moment. The codes are unique, so it is split once.
-        if existing := _count_segments(db, road):
-            return SplitResult(created=0, total=existing)
-        raise
-    return SplitResult(created=len(segments), total=len(segments))
+    created, total = save_segments(db, road)
+    if total == 0:
+        raise HTTPException(400, f"This road is only {round(line_length_m(road_line))} m long, so it does not need to be split.")
+    return SplitResult(created=created, total=total)

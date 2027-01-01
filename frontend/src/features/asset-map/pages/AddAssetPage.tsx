@@ -7,16 +7,20 @@ import { assetTypeLabel, assetTypes } from '@/shared/labels'
 import { MapContainer } from '@/shared/map/MapContainer'
 import { paths } from '@/shared/paths'
 import type { AssetType, LngLat } from '@/shared/types'
-import { addAsset, getPanchayats, type NewAssetSaved, type Panchayat } from '../api'
-import { drawingLayer, pointsNeeded } from '../components/shapes'
+import { addAsset, getPanchayats, usesSampleData, type Junction, type NewAssetSaved, type Panchayat, type RoadPath } from '../api'
+import { RoadChoices, usualCuts } from '../components/RoadChoices'
+import { drawingLayer, junctionLayer, pointsNeeded } from '../components/shapes'
 import { sizeFields } from '../components/sizeFields'
+import { useRoadPath } from '../components/useRoadPath'
+import { straightPath } from '../straightPath'
 
 /** Suggested days between routine inspections, from docs/FEATURES.md. */
 const usualInterval: Record<AssetType, number> = { road: 90, tank: 28, drain: 90, building: 180, pond: 90, streetlight: 90 }
 
 const howToMark = (type: AssetType) => {
   if (type === 'pond') return 'Tap the map at each corner of the pond, in order. At least 3 points.'
-  if (type === 'road' || type === 'drain') return `Tap the map along the ${type}, from one end to the other. At least 2 points.`
+  if (type === 'road') return 'Tap the start of the road, then its end. The line follows every bend. If it takes another road, tap Remove last point and tap once in the middle first.'
+  if (type === 'drain') return 'Tap the map along the drain, from one end to the other. At least 2 points.'
   return 'Stand next to the asset and use GPS, or tap the map.'
 }
 
@@ -26,8 +30,8 @@ export function AddAssetPage() {
   return (
     <Page title="Add asset" intro="Choose the type, mark where it is, then fill in the basics.">
       {saved ? (
-        <Panel title="Asset saved">
-          <p role="status">The asset ID is <strong>{saved.id}</strong>. {saved.verified ? 'It is now on the map.' : "It is on the map, waiting for an officer's approval."}</p>
+        <Panel title={saved.ids.length > 1 ? `${saved.ids.length} assets saved` : 'Asset saved'}>
+          <p role="status">{saved.ids.length > 1 ? 'The asset IDs are' : 'The asset ID is'} <strong>{saved.ids.join(', ')}</strong>. {saved.segments > 0 && `Split into ${saved.segments} segments of about 200 m. `}{saved.verified ? 'It is now on the map.' : "It is on the map, waiting for an officer's approval."}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <ButtonLink to={paths.map}>Open the map</ButtonLink>
             <ButtonLink to={paths.asset(saved.id)} variant="secondary">Open passport</ButtonLink>
@@ -46,6 +50,9 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
   const [every, setEvery] = useState(String(usualInterval.road))
   const [points, setPoints] = useState<LngLat[]>([])
   const [gpsPoint, setGpsPoint] = useState<LngLat | null>(null)
+  const [follow, setFollow] = useState(true)
+  const [separate, setSeparate] = useState(false)
+  const [chosen, setChosen] = useState<{ path: RoadPath; cuts: number[] } | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -54,9 +61,26 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
   const needed = pointsNeeded(type)
   // One point is enough for a tank, building or streetlight, so the newest one is used.
   const marked = useMemo(() => (needed === 1 ? points.slice(-1) : points), [needed, points])
-  const layers = useMemo(() => [drawingLayer(type, marked)], [type, marked])
+  const isRoad = type === 'road'
+  const { path, fitting, error: pathError } = useRoadPath(marked, isRoad && follow)
+  // The junctions chosen for one line are not used for another.
+  const cuts = useMemo(() => (chosen?.path === path ? chosen.cuts : usualCuts(path.junctions)), [chosen, path])
+  const separating = isRoad && separate && path.junctions.length > 0
+  const layers = useMemo(
+    () => [drawingLayer(type, marked, isRoad ? path.line : marked), ...(separating ? [junctionLayer(path.line, path.junctions, cuts)] : [])],
+    [type, marked, isRoad, path, separating, cuts],
+  )
   const fitTo = useMemo(() => (gpsPoint ? [gpsPoint] : undefined), [gpsPoint])
-  const addPoint = (point: LngLat) => setPoints((all) => [...all, point])
+  const addPoint = (point: LngLat) => setPoints((all) => [...(needed === 1 ? [] : all), point])
+  const toggleCut = (index: number) => setChosen({ path, cuts: cuts.includes(index) ? cuts.filter((c) => c !== index) : [...cuts, index] })
+
+  /** While the road is being separated, a tap chooses the nearest junction and never changes the line. */
+  function tapMap(point: LngLat) {
+    if (!separating) return addPoint(point)
+    const away = (j: Junction) => straightPath([point, path.line[j.index]]).lengthM
+    const nearest = path.junctions.reduce((a, b) => (away(b) < away(a) ? b : a))
+    if (away(nearest) <= 60) toggleCut(nearest.index)
+  }
 
   function changeType(next: AssetType) {
     setType(next)
@@ -82,6 +106,8 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (marked.length < needed) return setError(needed === 1 ? 'Mark the position first: use GPS or tap the map.' : `Mark at least ${needed} points on the map first.`)
+    if (fitting) return setError('Wait a moment: the line is being fitted to the road.')
+    if (separating && cuts.length === 0) return setError('Choose at least one junction, or save the road as one asset.')
     const form = new FormData(e.currentTarget)
     setBusy(true)
     setError('')
@@ -90,7 +116,8 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
         name: String(form.get('name')),
         type,
         panchayatId: String(form.get('panchayat')),
-        points: marked,
+        points: isRoad ? path.line : marked,
+        cutAt: separating ? cuts : [],
         inspectionEveryDays: every ? Number(every) : null,
         sizes: Object.fromEntries(sizeFields[type].filter((f) => form.get(f.key)).map((f) => [f.key, Number(form.get(f.key))])),
       })
@@ -118,13 +145,26 @@ function AddAssetForm({ panchayats, onSaved }: { panchayats: Panchayat[]; onSave
         </Button>
         <p className="mt-3 text-sm text-muted">{howToMark(type)}</p>
         <p role="status" className="mb-3 min-h-6 text-sm text-muted">{message}</p>
-        <MapContainer className="h-72 rounded-md" layers={layers} fitTo={fitTo} onMapClick={addPoint} />
+        <MapContainer className="h-72 rounded-md" layers={layers} fitTo={fitTo} onMapClick={tapMap} />
         <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-2">
           <p className="text-sm tabular-nums">
-            {marked.length === 0 ? 'No position yet' : needed === 1 ? `${marked[0][1].toFixed(5)} N, ${marked[0][0].toFixed(5)} E` : `${marked.length} ${marked.length === 1 ? 'point' : 'points'} marked`}
+            {marked.length === 0 ? 'No position yet' : needed === 1 ? `${marked[0][1].toFixed(5)} N, ${marked[0][0].toFixed(5)} E` : `${marked.length} ${marked.length === 1 ? 'point' : 'points'} marked${isRoad && marked.length > 1 && !fitting ? `. Road length ${path.lengthM.toLocaleString()} m` : ''}`}
           </p>
           {marked.length > 0 && <Button variant="secondary" onClick={() => setPoints(marked.slice(0, -1))}><Undo2 size={18} aria-hidden /> Remove last point</Button>}
         </div>
+        {isRoad && (
+          <>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input type="checkbox" className="size-5 accent-brand" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+              <span>Follow the road on the map <span className="text-sm text-muted">(switch off for a road the map does not show)</span></span>
+            </label>
+            <p role="status" className="text-sm text-muted">
+              {fitting ? 'Fitting the line to the road…' : pathError ? `${pathError} Straight lines are used for now.` : usesSampleData && follow && marked.length > 1 ? 'Sample data uses straight lines.' : ''}
+            </p>
+            {marked.length > 1 && !fitting && <RoadChoices path={path} separate={separate} cuts={cuts} onSeparate={setSeparate} onToggle={toggleCut} />}
+            {marked.length > 1 && !fitting && <p className="mt-3 text-sm text-muted">The app splits each road into 200 m segments by itself, for inspections.</p>}
+          </>
+        )}
       </Panel>
       <Panel title="Basics" className="space-y-4">
         <Field label="Asset name"><Input name="name" required maxLength={200} pattern=".*\S.*" placeholder="Example: Market street drain" /></Field>

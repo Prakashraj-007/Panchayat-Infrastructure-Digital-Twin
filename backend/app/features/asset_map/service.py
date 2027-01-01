@@ -2,6 +2,7 @@
 
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from uuid import uuid4
 
 from fastapi import HTTPException
 
@@ -9,6 +10,7 @@ from app.core.auth import officers_only
 from app.core.database import Database
 from app.core.errors import not_found
 from app.core.places import position
+from app.core.roads import SEGMENTS, include_segments, line_length_m, save_segments, segment_rows
 from app.core.schemas import AssetType, Saved
 from app.features.asset_map.schemas import MapAsset, NewAsset, NewAssetSaved, Panchayat
 from app.features.asset_map.sizes import to_specs
@@ -21,18 +23,20 @@ TYPE_CODES: dict[AssetType, str] = {
 
 def list_assets(db: Database) -> list[MapAsset]:
     """The database returns only the assets this user may see."""
-    rows, places, inspections = db.select_every_all(
+    rows, places, inspections, segments = db.select_every_all(
         ("assets_geo", {
             "select": "id,code,name,type,condition,panchayat_id,verified,geojson", "active": "is.true",
             "parent_id": "is.null", "order": "code",  # the road segments layer draws the parts of a road
         }),
         ("panchayats", {"select": "id,name,block", "order": "id"}),
         ("inspections", {"select": "asset_id,captured_at", "future_dated": "is.false", "order": "captured_at,id"}),
+        SEGMENTS,
     )
+    road_of = include_segments(rows, segments)
     panchayats = {p["id"]: p for p in places}
     inspected: dict[str, date] = {}
     for i in inspections:
-        inspected[i["asset_id"]] = datetime.fromisoformat(i["captured_at"]).astimezone(INDIA).date()
+        inspected[road_of.get(i["asset_id"], i["asset_id"])] = datetime.fromisoformat(i["captured_at"]).astimezone(INDIA).date()
     assets = []
     for row in rows:
         lng, lat = position(row["geojson"])
@@ -84,28 +88,77 @@ def new_code(panchayat: str, kind: AssetType) -> str:
     return f"KK-{place}-{TYPE_CODES[kind]}-{end}"
 
 
+def _pieces(asset: NewAsset) -> list[NewAsset]:
+    """A road can be saved as several assets, each ending where the next one starts."""
+    if not asset.cut_at:
+        return [asset]
+    if asset.type != "road":
+        raise HTTPException(400, "Only a road can be saved as separate assets.")
+    cuts = [0, *sorted(set(asset.cut_at)), len(asset.points) - 1]
+    if cuts[1] <= 0 or cuts[-2] >= cuts[-1]:
+        raise HTTPException(400, "A road can only be separated between its two ends.")
+    lines = [asset.points[start:end + 1] for start, end in zip(cuts, cuts[1:])]
+    if any(line_length_m(line) < 5 for line in lines):
+        raise HTTPException(400, "Two of these junctions are too close together. Choose one of them.")
+    end = f" (1 of {len(lines)})"
+    name = asset.name.strip()[:200 - len(end) - 2]
+    return [
+        asset.model_copy(update={"points": line, "name": f"{name} ({n} of {len(lines)})"})
+        for n, line in enumerate(lines, start=1)
+    ]
+
+
 def add_asset(db: Database, asset: NewAsset) -> NewAssetSaved:
-    """An asset added by field staff stays unverified until an officer approves it."""
-    geometry = _shape(asset)
+    """An asset added by field staff stays unverified until an officer approves it.
+
+    A road is split into 200 m segments when it is approved, or here when an officer adds it.
+    Everything is saved together or not at all.
+    """
+    pieces = _pieces(asset)
+    shapes = [_shape(piece) for piece in pieces]
     specs, problems = to_specs(asset.type, asset.sizes)
     if problems:
         raise HTTPException(400, " ".join(problems))
     panchayat = next((p for p in list_panchayats(db) if p.id == str(asset.panchayat_id)), None)
     if panchayat is None:
         raise HTTPException(403, "You cannot add assets to this panchayat.")
-    code, verified = new_code(panchayat.name, asset.type), db.user.role != "field"
-    db.insert("assets", {
-        "code": code, "type": asset.type, "name": asset.name.strip(), "panchayat_id": panchayat.id,
-        "geometry": geometry, "inspection_every_days": asset.inspection_every_days, "verified": verified,
-        "specs": specs,
-    })
-    return NewAssetSaved(saved=True, id=code, verified=verified)
+    verified = db.user.role != "field"
+    codes: list[str] = []
+    while len(codes) < len(pieces):
+        if (code := new_code(panchayat.name, asset.type)) not in codes:
+            codes.append(code)
+    whole, segments = [], []
+    for piece, shape, code in zip(pieces, shapes, codes):
+        row = {
+            "id": str(uuid4()), "code": code, "type": asset.type, "name": piece.name.strip(),
+            "panchayat_id": panchayat.id, "parent_id": None, "geometry": shape,
+            "inspection_every_days": asset.inspection_every_days, "verified": verified, "specs": specs,
+        }
+        whole.append(row)
+        if asset.type == "road" and verified:
+            # A segment has no routine inspections of its own: the road has them.
+            segments += [
+                {"id": str(uuid4()), "inspection_every_days": None, **s} for s in segment_rows(row, piece.points)
+            ]
+    db.insert("assets", whole + segments)
+    return NewAssetSaved(saved=True, id=codes[0], ids=codes, segments=len(segments), verified=verified)
+
+
+def _split_approved(db: Database, asset_id: str) -> None:
+    """The approval stands even if this fails: an officer can still split the road on its own screen."""
+    try:
+        rows = db.select("assets_geo", select="*", code=f"eq.{asset_id}", type="eq.road", parent_id="is.null")
+        if rows:
+            save_segments(db, rows[0])
+    except HTTPException:
+        pass
 
 
 def approve_asset(db: Database, asset_id: str) -> Saved:
     """The database lets officers change only assets in their own area."""
     officers_only(db.user, "approve an asset")
     if db.update("assets", {"verified": True}, code=f"eq.{asset_id}", verified="is.false", active="is.true"):
+        _split_approved(db, asset_id)
         return Saved(saved=True)
     if not db.select("assets", select="id", code=f"eq.{asset_id}", active="is.true"):
         not_found(f"asset {asset_id}")

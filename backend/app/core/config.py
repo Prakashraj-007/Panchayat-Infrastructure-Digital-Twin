@@ -13,5 +13,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     supabase_service_role_key: SecretStr = SecretStr("")  # skips all access rules; only core/server.py uses it
 
+    road_path_url: str = "https://routing.openstreetmap.de"  # an OSRM server; used to fit roads to the map
+
 
 settings = Settings()

@@ -4,6 +4,7 @@ import re
 
 from app.core.database import Database
 from app.core.places import position
+from app.core.roads import SEGMENTS, include_segments
 from app.features.map_3d.schemas import AssetModel
 
 
@@ -16,13 +17,15 @@ def _direction(specs: dict[str, str]) -> float:
 
 def list_models(db: Database) -> list[AssetModel]:
     """The database returns only the assets this user may see."""
-    rows, places = db.select_every_all(
+    rows, places, segments = db.select_every_all(
         ("assets_geo", {
             "select": "id,code,name,type,condition,panchayat_id,specs,geojson", "active": "is.true",
             "parent_id": "is.null", "order": "code",  # the parts of a road would lie on top of it
         }),
         ("panchayats", {"select": "id,name", "order": "id"}),
+        SEGMENTS,
     )
+    include_segments(rows, segments)
     panchayats = {p["id"]: p["name"] for p in places}
     models = []
     for row in rows:

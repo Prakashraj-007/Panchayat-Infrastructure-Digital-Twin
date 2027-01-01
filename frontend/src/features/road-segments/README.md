@@ -18,10 +18,12 @@ Roads split into segments coloured by condition. Also adds a layer to the asset 
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Real |
-| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m segments. Officers only | Real |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split an older road into 200 m segments. Officers only | Real |
 
 ## Done means
 
+- New roads are split by themselves when an officer adds or approves them. The button is for older roads.
+- A segment has no passport of its own: the road's passport shows what was recorded on each segment.
 - A road's line is split by the backend and each section is stored as a child asset.
 - Segment condition comes from confirmed inspections and photo reports.
 - Every segment is saved or none. An end under 20 m joins the segment before it.

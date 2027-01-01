@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import get_args
 
 from app.core.database import Database
+from app.core.roads import include_segments
 from app.core.schemas import AssetType
 from app.features.dashboard.schemas import (
     Alert, AreaRow, ConditionCounts, Counts, DashboardSummary, ListItem, ListKind, MonthAmount, TypeCounts,
@@ -60,8 +61,9 @@ class Records:
                 }),
             ])
         self.assets = {a["id"]: a for a in assets}
-        # The parts of a split road appear in the lists, but they are not counted as extra roads.
+        # A road is one asset. Its segments are not counted, but their condition, inspections and works are its own.
         self.whole = [a for a in assets if a["parent_id"] is None]
+        road_of = include_segments(self.whole, [a for a in assets if a["parent_id"] is not None])
         # Rows of an asset that is no longer active are left out everywhere.
         self.inspections, self.works, self.tasks, self.photos = (
             [r for r in rows if r["asset_id"] in self.assets] for rows in (inspections, works, tasks, photos)
@@ -69,19 +71,24 @@ class Records:
         self.last_seen: dict[str, date] = {}
         for i in self.inspections:  # newest first
             self.last_seen.setdefault(i["asset_id"], _day(i["captured_at"]))
+        self.last_visit: dict[str, date] = {}  # the same, where a visit to a segment counts for its road
+        for i in self.inspections:
+            self.last_visit.setdefault(road_of.get(i["asset_id"], i["asset_id"]), _day(i["captured_at"]))
 
     def item(self, row_id: str, asset_id: str, detail: str) -> ListItem:
+        """A segment keeps its own name, which says where on the road it is, but it opens the road."""
         asset = self.assets[asset_id]
+        opens = self.assets.get(asset["parent_id"], asset)
         return ListItem(
-            id=row_id, asset_id=asset["code"], asset_name=asset["name"], condition=asset["condition"], detail=detail,
+            id=row_id, asset_id=opens["code"], asset_name=asset["name"], condition=asset["condition"], detail=detail,
         )
 
     def _seen(self, asset_id: str) -> str:
-        seen = self.last_seen.get(asset_id)
+        seen = self.last_visit.get(asset_id)
         return f"Last inspected {_show(seen)}" if seen else "No inspection yet"
 
     def with_condition(self, *levels: str) -> list[ListItem]:
-        found = [a for a in self.assets.values() if a["condition"] in levels]
+        found = [a for a in self.whole if a["condition"] in levels]
         found.sort(key=lambda a: a["condition"] != "critical")
         return [self.item(a["id"], a["id"], self._seen(a["id"])) for a in found]
 

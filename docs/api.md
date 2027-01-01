@@ -24,7 +24,8 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 |---|---|---|---|
 | GET | `/api/asset-map/assets` | All assets the user may see | Real |
 | GET | `/api/asset-map/panchayats` | Panchayats the user may add assets to | Real |
-| POST | `/api/asset-map/assets` | Add an asset, with its sizes if known | Real |
+| POST | `/api/asset-map/assets` | Add an asset, with its sizes if known. A road can be saved as several assets | Real |
+| POST | `/api/asset-map/road-path` | Fit marked points to the real road, and list its junctions. Saves nothing | Real |
 | POST | `/api/asset-map/assets/{asset_id}/verify` | Officer approves an asset added by field staff | Real |
 | POST | `/api/asset-map/import` | Check a CSV file; with `save`, add its good rows | Real |
 
@@ -33,7 +34,7 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/asset-passport/assets` | Asset list | Real |
-| GET | `/api/asset-passport/assets/{asset_id}` | One passport | Real |
+| GET | `/api/asset-passport/assets/{asset_id}` | One passport. A road includes its segments, and a segment opens its road | Real |
 | GET | `/api/asset-passport/assets/{asset_id}/overlaps` | Duplicate and warranty warnings before adding a repair | Real |
 | POST | `/api/asset-passport/assets/{asset_id}/repairs` | Add a repair; needs a reason if there are warnings | Real |
 | POST | `/api/asset-passport/repairs/{work_id}/start` | Mark an approved repair as started | Real |
@@ -88,7 +89,7 @@ Update this page when you change an endpoint. `GET /api/health` answers `{"statu
 | Method | Path | Purpose | Now |
 |---|---|---|---|
 | GET | `/api/road-segments/roads` | Roads with their segments, conditions and history | Works |
-| POST | `/api/road-segments/roads/{asset_id}/split` | Split a road into 200 m segments. Officers only | Works |
+| POST | `/api/road-segments/roads/{asset_id}/split` | Split an older road into 200 m segments. New roads are split by themselves. Officers only | Works |
 
 ## duplicate-alerts
 

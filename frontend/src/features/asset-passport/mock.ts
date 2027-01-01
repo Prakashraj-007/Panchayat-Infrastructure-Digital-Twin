@@ -11,11 +11,11 @@ export function passport(id: string): Passport {
   const newest = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date)
   return {
     asset,
-    inspections: inspections.filter((i) => i.assetId === id).sort(newest),
+    inspections: inspections.filter((i) => i.assetId === id).sort(newest).map((i) => ({ ...i, part: null })),
     works: works
       .filter((w) => w.assetId === id)
       .sort((a, b) => b.startedOn.localeCompare(a.startedOn))
-      .map((w) => ({ ...w, status: w.status === 'open' ? 'awaiting_check' : w.status, warrantyEndsOn: null, decisionReason: null })),
+      .map((w) => ({ ...w, status: w.status === 'open' ? 'awaiting_check' : w.status, warrantyEndsOn: null, decisionReason: null, part: null })),
     photos: [],
     oldRecords: [
       { id: `OLD-${id}-1`, title: `Asset register entry: ${asset.name}`, source: 'Paper register, page 14', date: asset.builtOn, linked: true },
