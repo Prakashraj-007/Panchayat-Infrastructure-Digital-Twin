@@ -27,7 +27,7 @@ export function MarkedPhoto({ report, defects, marking = null, onMark, onCancel 
   }, [marking])
 
   if (!report.photoUrl && !usesSampleData) {
-    return <p className="self-start rounded-lg border border-line bg-white p-6 text-muted">The photo could not be opened. Refresh the page to try again.</p>
+    return <p className="self-start card p-6 text-muted">The photo could not be opened. Refresh the page to try again.</p>
   }
   return (
     <figure ref={figure} className="scroll-mt-20 space-y-2 self-start">

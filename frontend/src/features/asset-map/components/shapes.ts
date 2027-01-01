@@ -45,9 +45,9 @@ export function drawingLayer(type: AssetType, points: LngLat[]): MapLayer {
     id: 'new-asset',
     data: { type: 'FeatureCollection', features },
     styles: [
-      { type: 'fill', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0f5f60', 'fill-opacity': 0.3 } },
-      { type: 'line', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#0f5f60', 'line-width': 4 } },
-      { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 8, 'circle-color': '#0f5f60', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } },
+      { type: 'fill', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0b5a86', 'fill-opacity': 0.3 } },
+      { type: 'line', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#0b5a86', 'line-width': 4 } },
+      { type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 8, 'circle-color': '#0b5a86', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } },
     ],
   }
 }

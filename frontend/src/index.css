@@ -1,15 +1,18 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/public-sans';
+@import '@fontsource-variable/anek-tamil';
 
 @theme {
   --font-sans: 'Public Sans Variable', system-ui, sans-serif;
-  --color-ink: #14262a;
-  --color-muted: #52666b;
-  --color-line: #d5deda;
-  --color-paper: #f3f6f4;
-  --color-brand: #0f5f60;
-  --color-brand-dark: #0b3f42;
-  --color-brand-soft: #e0eeeb;
+  /* Headings, and the Tamil words. It has matching English and Tamil letters. */
+  --font-display: 'Anek Tamil Variable', 'Nirmala UI', system-ui, sans-serif;
+  --color-ink: #10202e;
+  --color-muted: #4f6070;
+  --color-line: #d6dfe6;
+  --color-paper: #f1f5f8;
+  --color-brand: #0b5a86;
+  --color-brand-dark: #0a2a43;
+  --color-brand-soft: #e2eff6;
   /* Condition colours: reserved for asset condition, never decoration. */
   --color-good: #2e9e4f;
   --color-fair: #f2c230;
@@ -21,8 +24,14 @@
   html, body, #root { height: 100%; }
   body { @apply bg-paper text-ink font-sans antialiased; }
   h1, h2, h3 { text-wrap: balance; }
+  h1, h2 { font-family: var(--font-display); }
   button:not(:disabled), [role='button'], summary { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+}
+
+/* Every white block: panels, lists and tables. */
+@utility card {
+  @apply rounded-lg border border-line bg-white shadow-[0_1px_2px_rgb(16_32_46/0.05)];
 }
 
 @media (prefers-reduced-motion: reduce) {

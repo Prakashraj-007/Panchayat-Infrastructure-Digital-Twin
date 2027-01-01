@@ -2,7 +2,7 @@
 
 Login screen. With `VITE_USE_MOCK=true` it is a role picker; with `false` it asks for email and password.
 
-The background is artwork of Kanniyakumari, chosen by Indian time: sunrise, day, sunset or night (`components/scenes.ts`). The landmarks and sea come from a public domain photo (Wikimedia Commons, `Cape Comorin, South India.jpg`) and the boats from a CC0 photo (`Fishermen in sea.jpg`), so no credit is needed on the page. The sky, light, beach, palms and glass bridge are computer-made.
+The background is artwork of Kanniyakumari, chosen by Indian time: sunrise, day, sunset or night (`shared/scenes/scenes.ts`, also used by the dashboard). The landmarks and sea come from a public domain photo (Wikimedia Commons, `Cape Comorin, South India.jpg`) and the boats from a CC0 photo (`Fishermen in sea.jpg`), so no credit is needed on the page. The sky, light, beach, palms and glass bridge are computer-made.
 
 **Owner:** Member 1
 

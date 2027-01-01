@@ -136,7 +136,7 @@ function ModelMap({ models }: { models: AssetModel[] }) {
           </button>
         </div>
         {selected && (
-          <section aria-label="Selected asset" className="absolute inset-x-3 bottom-8 z-10 rounded-lg border border-line bg-white p-3 shadow-lg sm:right-auto sm:w-80 sm:p-4">
+          <section aria-label="Selected asset" className="absolute inset-x-3 bottom-8 z-10 card p-3 shadow-lg sm:right-auto sm:w-80 sm:p-4">
             <div className="flex items-start justify-between gap-2">
               <h2 className="font-semibold wrap-anywhere">{selected.name}</h2>
               <button type="button" aria-label="Close" onClick={() => choose(null)} className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center text-muted hover:text-ink"><X size={18} aria-hidden /></button>

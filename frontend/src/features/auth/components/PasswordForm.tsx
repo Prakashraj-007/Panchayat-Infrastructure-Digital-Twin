@@ -42,7 +42,7 @@ export function PasswordForm({ onSignedIn }: { onSignedIn: (role: Role) => void 
       </Field>
       {error && <p role="alert" className="rounded-md border border-critical/40 bg-white p-3">{error}</p>}
       <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</Button>
-      <p className="text-sm text-muted">For officers and panchayat staff only.</p>
+      <p className="text-sm text-muted">For authorised staff only.</p>
     </form>
   )
 }

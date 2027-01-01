@@ -18,8 +18,8 @@ export default defineConfig(({ mode }) => {
           name: 'Panchayat Infrastructure Digital Twin',
           short_name: 'Panchayat Twin',
           description: 'Prototype asset register for Kanniyakumari panchayats',
-          theme_color: '#0b3f42',
-          background_color: '#f3f6f4',
+          theme_color: '#0a2a43',
+          background_color: '#f1f5f8',
           display: 'standalone',
           start_url: '/',
           icons: [

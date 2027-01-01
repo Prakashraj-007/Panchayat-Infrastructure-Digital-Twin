@@ -11,7 +11,7 @@ export function ReviewQueuePage() {
     <Page title="Evidence review" intro="Finished works waiting for a check, weakest proof first. The score shows how complete the proof is, not how good the work is.">
       <Loaded result={useApi('queue', getQueue)}>
         {(queue) => (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+          <ul className="divide-y divide-line card">
             {queue.map((q) => (
               <li key={q.id}>
                 <Link to={paths.evidenceDetail(q.id)} className="grid items-center gap-x-6 gap-y-3 p-4 hover:bg-paper sm:grid-cols-[1fr_12rem]">

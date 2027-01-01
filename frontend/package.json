@@ -12,6 +12,7 @@
     "phone": "vite build && vite preview --host"
   },
   "dependencies": {
+    "@fontsource-variable/anek-tamil": "^6.0.0",
     "@fontsource-variable/public-sans": "^6.0.0",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",

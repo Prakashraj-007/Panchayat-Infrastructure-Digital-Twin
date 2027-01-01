@@ -9,25 +9,27 @@ export const cx = (...parts: (string | false | null | undefined)[]) => parts.fil
 /** Standard scrolling page. Map screens fill the space themselves instead. */
 export function Page({ title, intro, actions, children }: { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 max-w-2xl">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-          {intro && <p className="mt-1 text-muted">{intro}</p>}
+    <>
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-5 md:px-8 md:py-6">
+          <div className="min-w-0 max-w-2xl">
+            <h1 className="text-[1.75rem] leading-tight font-bold md:text-[2rem]">{title}</h1>
+            {intro && <div className="mt-1 text-muted">{intro}</div>}
+          </div>
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
-      {children}
-    </div>
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 md:px-8">{children}</div>
+    </>
   )
 }
 
 export function Panel({ title, aside, className, children }: { title?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section className={cx('min-w-0 rounded-lg border border-line bg-white p-4 md:p-5', className)}>
+    <section className={cx('card min-w-0 p-4 md:p-5', className)}>
       {title && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-xl leading-tight font-semibold">{title}</h2>
           {aside}
         </div>
       )}
@@ -37,7 +39,7 @@ export function Panel({ title, aside, className, children }: { title?: ReactNode
 }
 
 const buttonStyles = {
-  primary: 'bg-brand text-white hover:bg-brand-dark',
+  primary: 'bg-brand text-white shadow-sm hover:bg-brand-dark',
   secondary: 'border border-line bg-white text-ink hover:border-brand hover:text-brand',
 }
 const buttonBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
@@ -54,11 +56,14 @@ export function ButtonLink({ variant = 'primary', className, ...rest }: Componen
 const badgeStyles: Record<Condition, string> = {
   good: 'bg-good', fair: 'bg-fair', poor: 'bg-poor', critical: 'bg-critical',
 }
+const badgeTints: Record<Condition, string> = {
+  good: 'border-good/35 bg-good/10', fair: 'border-fair/60 bg-fair/15', poor: 'border-poor/40 bg-poor/10', critical: 'border-critical/35 bg-critical/8',
+}
 
 /** Condition is always written out, never shown by colour alone. */
 export function ConditionBadge({ condition }: { condition: Condition }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-2.5 py-0.5 text-sm font-medium">
+    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-sm font-semibold', badgeTints[condition])}>
       <span className={cx('size-2.5 rounded-full', badgeStyles[condition])} aria-hidden />
       {conditionLabel[condition]}
     </span>
@@ -72,6 +77,12 @@ export function AssetTypeTag({ type }: { type: AssetType }) {
       <Icon size={16} aria-hidden /> {assetTypeLabel[type]}
     </span>
   )
+}
+
+/** The picture of an asset's type, at the start of a row. */
+export function AssetIcon({ type }: { type: AssetType }) {
+  const Icon = assetTypeIcon[type]
+  return <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand-soft text-brand" title={assetTypeLabel[type]}><Icon size={20} aria-hidden /></span>
 }
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
@@ -108,7 +119,7 @@ export function Loaded<T>({ result, children }: { result: { data?: T; error?: st
   return children(result.data)
 }
 
-const inputStyle = 'min-h-11 w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-muted/70'
+const inputStyle = 'min-h-11 w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink transition-colors placeholder:text-muted/70 hover:border-muted/50 focus:border-brand'
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -138,5 +149,5 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 /** Marks text that a real calculation or model will produce later. */
 export function SampleNote({ children }: { children: ReactNode }) {
-  return <p className="rounded-md bg-brand-soft px-3 py-2 text-sm text-brand-dark">{children}</p>
+  return <p className="rounded-md border-l-4 border-brand bg-brand-soft px-3 py-2 text-sm text-brand-dark">{children}</p>
 }

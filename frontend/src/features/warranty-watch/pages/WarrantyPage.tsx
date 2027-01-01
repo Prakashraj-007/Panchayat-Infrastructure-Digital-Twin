@@ -14,7 +14,7 @@ export function WarrantyPage() {
       {error && <ErrorMessage message={error} />}
       <Loaded result={useApi('warranties', getWarranties)}>
         {(list) => (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+          <ul className="divide-y divide-line card">
             {list.map((w) => <WarrantyRow key={w.assetId} warranty={w} onInspect={() => inspect(w.assetId)} />)}
           </ul>
         )}

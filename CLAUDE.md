@@ -1,6 +1,6 @@
 # Panchayat Infrastructure Digital Twin
 
-Prototype for Rural Development officers and Village Panchayats in Kanniyakumari. Every screen opens with sample data. Feature logic is not implemented; each owner completes their own features. English only. No public or citizen access.
+Prototype for Rural Development officers and Village Panchayats in Kanniyakumari. Every screen opens with sample data. Feature logic is not implemented; each owner completes their own features. English only, except the Tamil watermark in `shared/components/Watermark.tsx`. No public or citizen access.
 
 ## Commands
 

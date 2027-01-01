@@ -24,7 +24,7 @@ export function RainPage() {
         <SampleNote>This is not a weather forecast. The rainfall and asset list are samples.</SampleNote>
       </Panel>
       {plan && (
-        <div className="divide-y divide-line rounded-lg border border-line bg-white">
+        <div className="divide-y divide-line card">
           {plan.inspections.map((i) => (
             <InspectionCard key={i.asset.id} inspection={i} onFinish={() => finishInspection(i.asset.id).then(() => notSaved('The inspection was not recorded.'), failed)} />
           ))}

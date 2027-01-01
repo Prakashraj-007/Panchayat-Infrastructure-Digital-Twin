@@ -17,7 +17,7 @@ export function toSegmentLayer(roads: SegmentedRoad[], selectedId = ''): MapLaye
       })),
     },
     styles: [
-      { type: 'line', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'id'], selectedId], '#14262a', '#ffffff'], 'line-width': ['case', ['==', ['get', 'id'], selectedId], 17, 11] } },
+      { type: 'line', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'id'], selectedId], '#10202e', '#ffffff'], 'line-width': ['case', ['==', ['get', 'id'], selectedId], 17, 11] } },
       { type: 'line', paint: { 'line-color': color, 'line-width': 7 } },
     ],
   }
