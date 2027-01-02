@@ -27,6 +27,9 @@ Nearby assets, photo, checklist and offline status for field staff.
 | POST | `/api/field-update/updates` | Save an inspection with its checklist and condition | Real |
 | POST | `/api/field-update/inspections/{inspection_id}/photos` | Upload a photo for an inspection (form upload) | Real |
 | POST | `/api/field-update/repair-requests` | Submit a repair request linked to a saved inspection | Real |
+| GET | `/api/field-update/tasks` | Signed-in user's open tasks (overdue first) | Real |
+| POST | `/api/field-update/tasks/{task_id}/complete` | Complete a task using a saved inspection | Real |
+| POST | `/api/field-update/tasks/generate-routine` | Create due routine tasks without duplicates (officers/admins) | Real |
 
 ## Done means
 

@@ -1,6 +1,6 @@
 import { CheckCircle2, TriangleAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { photoForm } from '@/shared/api/photo'
 import { PhotoPicker } from '@/shared/components/PhotoPicker'
 import { useNotSaved } from '@/shared/components/Toast'
@@ -9,7 +9,7 @@ import { useApi } from '@/shared/hooks/useApi'
 import { conditionLabel, conditions } from '@/shared/labels'
 import { paths } from '@/shared/paths'
 import type { Condition } from '@/shared/types'
-import { addInspectionPhoto, getUpdateForm, sendUpdate, type UpdateForm } from '../api'
+import { addInspectionPhoto, completeTask, getUpdateForm, sendUpdate, type UpdateForm } from '../api'
 import { compressPhoto, formatBytes, type PreparedPhoto } from '../compressPhoto'
 import { ChecklistInput } from '../components/ChecklistInput'
 import { ConnectionStatus } from '../components/ConnectionStatus'
@@ -42,7 +42,7 @@ function describeLocation(form: FormData, capturedAtMs: number): LocationNote {
   }
 }
 
-function InspectionForm({ asset, checklist }: UpdateForm) {
+function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: string | null }) {
   const notSaved = useNotSaved()
   const [condition, setCondition] = useState<Condition>(asset.condition)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
@@ -51,6 +51,8 @@ function InspectionForm({ asset, checklist }: UpdateForm) {
   const [photoKey, setPhotoKey] = useState(0)
   const [compressing, setCompressing] = useState(false)
   const [savedInspectionId, setSavedInspectionId] = useState<string | null>(null)
+  const [taskDone, setTaskDone] = useState(false)
+  const [taskError, setTaskError] = useState('')
   const [completedInspection, setCompletedInspection] = useState<{ id: string; condition: Condition } | null>(null)
   const [statusMessage, setStatusMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -85,7 +87,23 @@ function InspectionForm({ asset, checklist }: UpdateForm) {
     setCompletedInspection(null)
     setSavedMessage('')
     setLocationNote(null)
+    setTaskDone(false)
+    setTaskError('')
     setError('')
+  }
+
+  async function retryCompleteTask() {
+    if (!taskId || !completedInspection) return
+    setBusy(true)
+    setTaskError('')
+    try {
+      await completeTask(taskId, { inspectionId: completedInspection.id })
+      setTaskDone(true)
+    } catch (cause) {
+      setTaskError(cause instanceof Error ? cause.message : 'Could not mark the task as done.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -128,6 +146,16 @@ function InspectionForm({ asset, checklist }: UpdateForm) {
         setSavedMessage('Inspection and photo saved.')
       } else {
         setSavedMessage('Inspection saved without a photo.')
+      }
+
+      if (taskId && !taskDone) {
+        setStatusMessage('Completing task…')
+        try {
+          await completeTask(taskId, { inspectionId })
+          setTaskDone(true)
+        } catch (cause) {
+          setTaskError(cause instanceof Error ? cause.message : 'Inspection was saved, but the task could not be marked as done.')
+        }
       }
 
       setCompletedInspection({ id: inspectionId, condition })
@@ -217,6 +245,19 @@ function InspectionForm({ asset, checklist }: UpdateForm) {
             </p>
           )}
           <ActionError message={error} />
+          {taskDone && (
+            <p role="status" className="rounded-md bg-brand-soft p-3 text-sm text-brand-dark">
+              Task marked as completed.
+            </p>
+          )}
+          {taskError && (
+            <div className="space-y-2">
+              <ActionError message={taskError} />
+              <Button type="button" variant="secondary" disabled={busy} onClick={retryCompleteTask}>
+                Retry completing task
+              </Button>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={busy || compressing}>
             {buttonLabel}
           </Button>
@@ -241,13 +282,20 @@ function InspectionForm({ asset, checklist }: UpdateForm) {
 
 export function UpdatePage() {
   const { id = '' } = useParams()
+  const [searchParams] = useSearchParams()
+  const taskId = searchParams.get('task')
 
   return (
     <Loaded result={useApi(id, () => getUpdateForm(id))}>
       {(form) => (
         <Page title={form.asset.name} intro={form.asset.id} actions={<ButtonLink variant="secondary" to={paths.asset(form.asset.id)}>Open passport</ButtonLink>}>
           <ConnectionStatus />
-          <InspectionForm key={form.asset.id} {...form} />
+          {taskId && (
+            <p role="status" className="rounded-md border border-line bg-paper p-3 text-sm text-ink">
+              Completing an inspection task for this asset. It will be marked done only after your update saves.
+            </p>
+          )}
+          <InspectionForm key={`${form.asset.id}:${taskId ?? ''}`} {...form} taskId={taskId} />
         </Page>
       )}
     </Loaded>

@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field
@@ -42,3 +43,24 @@ class NewRepairRequest(ApiModel):
     inspection_id: UUID
     severity: Condition
     description: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
+class FieldTask(ApiModel):
+    id: str
+    asset_id: str
+    asset_name: str
+    asset_type: AssetType
+    kind: Literal["warranty", "rain", "routine"]
+    reason: str
+    due_on: date | None
+    overdue: bool
+
+
+class CompleteTask(ApiModel):
+    inspection_id: UUID
+    outcome: Literal["flooded", "blocked", "damaged", "fine"] | None = None
+
+
+class RoutineTasksResult(ApiModel):
+    created: int
+    skipped: int

@@ -6,6 +6,7 @@ import { useApi } from '@/shared/hooks/useApi'
 import { paths } from '@/shared/paths'
 import { getNearby, usingMock } from '../api'
 import { ConnectionStatus } from '../components/ConnectionStatus'
+import { TaskList } from '../components/TaskList'
 
 interface LocationState {
   lat: number
@@ -94,8 +95,9 @@ export function NearbyPage() {
   )
 
   return (
-    <Page title="Field update" intro="Choose the asset in front of you." actions={actions}>
+    <Page title="Field update" intro="Choose a task or an asset in front of you." actions={actions}>
       <ConnectionStatus />
+      {!usingMock && <TaskList />}
       {usingMock ? (
         <>
           <NearbyList lat={0} lng={0} attempt={0} />

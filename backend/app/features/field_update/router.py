@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from app.core.database import Database, get_db
 from app.core.schemas import Saved
 from app.features.field_update import service
-from app.features.field_update.schemas import FieldUpdate, NearbyAsset, NewRepairRequest, SavedUpdate, UpdateForm
+from app.features.field_update.schemas import (
+    CompleteTask, FieldTask, FieldUpdate, NearbyAsset, NewRepairRequest, RoutineTasksResult, SavedUpdate, UpdateForm,
+)
 
 router = APIRouter()
 
@@ -47,3 +49,18 @@ def post_photo(
 @router.post("/repair-requests")
 def post_repair_request(request: NewRepairRequest, db: Database = Depends(get_db)) -> Saved:
     return service.save_repair_request(db, request)
+
+
+@router.get("/tasks")
+def get_tasks(db: Database = Depends(get_db)) -> list[FieldTask]:
+    return service.list_tasks(db)
+
+
+@router.post("/tasks/{task_id}/complete")
+def post_complete_task(task_id: UUID, body: CompleteTask, db: Database = Depends(get_db)) -> Saved:
+    return service.complete_task(db, str(task_id), body)
+
+
+@router.post("/tasks/generate-routine")
+def post_generate_routine(db: Database = Depends(get_db)) -> RoutineTasksResult:
+    return service.generate_routine_tasks(db)
