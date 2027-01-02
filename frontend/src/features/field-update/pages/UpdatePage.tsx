@@ -9,11 +9,12 @@ import { useApi } from '@/shared/hooks/useApi'
 import { conditionLabel, conditions } from '@/shared/labels'
 import { paths } from '@/shared/paths'
 import type { Condition } from '@/shared/types'
-import { addInspectionPhoto, completeTask, getUpdateForm, sendUpdate, type UpdateForm } from '../api'
+import { addInspectionPhoto, completeTask, getUpdateForm, sendUpdate, usingMock, type UpdateForm } from '../api'
 import { compressPhoto, formatBytes, type PreparedPhoto } from '../compressPhoto'
 import { ChecklistInput } from '../components/ChecklistInput'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { RepairRequestForm } from '../components/RepairRequestForm'
+import { currentUserId, saveQueuedInspection, type QueuedPhoto } from '../offlineQueue'
 
 const FRESH_MS = 5 * 60_000
 
@@ -42,8 +43,24 @@ function describeLocation(form: FormData, capturedAtMs: number): LocationNote {
   }
 }
 
+function formToQueuedPhoto(file: File, form: FormData): QueuedPhoto {
+  const lat = form.get('lat')
+  const lng = form.get('lng')
+  const accuracy = form.get('accuracyM')
+  return {
+    blob: file,
+    name: file.name,
+    type: file.type || 'image/jpeg',
+    capturedAt: String(form.get('capturedAt') ?? new Date(file.lastModified).toISOString()),
+    lat: lat !== null ? Number(lat) : null,
+    lng: lng !== null ? Number(lng) : null,
+    accuracyM: accuracy !== null ? Number(accuracy) : null,
+  }
+}
+
 function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: string | null }) {
   const notSaved = useNotSaved()
+  const [draftId, setDraftId] = useState(() => crypto.randomUUID())
   const [condition, setCondition] = useState<Condition>(asset.condition)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [notes, setNotes] = useState('')
@@ -75,6 +92,7 @@ function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: str
   }
 
   function resetForm() {
+    setDraftId(crypto.randomUUID())
     setChecked({})
     setNotes('')
     setPhoto(null)
@@ -116,13 +134,52 @@ function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: str
     setCompletedInspection(null)
 
     const answers = Object.fromEntries(checklist.map((item) => [item, Boolean(checked[item])]))
+    const capturedAt = photo ? new Date(photo.file.lastModified).toISOString() : new Date().toISOString()
     let inspectionId = savedInspectionId
+    let preparedForm: FormData | null = null
+
+    async function queueOffline(inspectionSynced: boolean, photoSynced: boolean) {
+      const userId = currentUserId()
+      if (!userId) throw new Error('Sign in again to save inspections offline.')
+      const queuedPhoto = photo && preparedForm ? formToQueuedPhoto(photo.file, preparedForm) : null
+      await saveQueuedInspection({
+        id: inspectionId ?? draftId,
+        userId,
+        assetId: asset.id,
+        assetName: asset.name,
+        condition,
+        checklist: answers,
+        notes,
+        capturedAt,
+        taskId,
+        photo: queuedPhoto,
+        inspectionSynced,
+        photoSynced,
+        taskSynced: false,
+        status: 'pending',
+        lastError: null,
+        createdAt: new Date().toISOString(),
+      })
+      setSavedMessage('Saved offline as Pending. It will sync automatically when you are back online.')
+      resetForm()
+    }
 
     try {
+      if (photo) {
+        setStatusMessage('Getting location and capture time…')
+        preparedForm = await photoForm(photo.file)
+        setLocationNote(describeLocation(preparedForm, photo.file.lastModified))
+      }
+
+      if (!usingMock && !navigator.onLine) {
+        await queueOffline(false, false)
+        return
+      }
+
       if (!inspectionId) {
         setStatusMessage('Saving inspection…')
-        const capturedAt = photo ? new Date(photo.file.lastModified).toISOString() : new Date().toISOString()
         const result = await sendUpdate({
+          id: draftId,
           assetId: asset.id,
           condition,
           checklist: answers,
@@ -137,12 +194,9 @@ function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: str
         setSavedInspectionId(inspectionId)
       }
 
-      if (photo) {
-        setStatusMessage('Getting location and uploading photo…')
-        const form = await photoForm(photo.file)
-        const note = describeLocation(form, photo.file.lastModified)
-        setLocationNote(note)
-        await addInspectionPhoto(inspectionId, form)
+      if (photo && preparedForm) {
+        setStatusMessage('Uploading photo…')
+        await addInspectionPhoto(inspectionId, preparedForm)
         setSavedMessage('Inspection and photo saved.')
       } else {
         setSavedMessage('Inspection saved without a photo.')
@@ -161,6 +215,15 @@ function InspectionForm({ asset, checklist, taskId }: UpdateForm & { taskId: str
       setCompletedInspection({ id: inspectionId, condition })
       resetForm()
     } catch (cause) {
+      if (!usingMock && cause instanceof TypeError) {
+        try {
+          await queueOffline(Boolean(inspectionId), false)
+          return
+        } catch (queueErr) {
+          setError(queueErr instanceof Error ? queueErr.message : 'Could not save offline.')
+          return
+        }
+      }
       const reason = cause instanceof Error ? cause.message : 'Try again.'
       if (inspectionId && photo) {
         setError(`The inspection is saved, but the photo failed to upload. ${reason} You can retry without creating a second inspection.`)

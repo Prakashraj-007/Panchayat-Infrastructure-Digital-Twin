@@ -8,8 +8,8 @@ Nearby assets, photo, checklist and offline status for field staff.
 
 - `GET /api/field-update/forms/{asset_id}` returns fixed example data.
 - `GET /api/field-update/nearby` is real and uses the `nearby_assets` database function.
-- `POST /api/field-update/updates` is real and adds a new row to `inspections`.
-- `POST /api/field-update/inspections/{inspection_id}/photos` is real and saves a photo linked to the inspection via `core/photos.py`.
+- `POST /api/field-update/updates` is real, accepts an optional client `id`, and is idempotent on lost-reply retries.
+- `POST /api/field-update/inspections/{inspection_id}/photos` is real, saves via `core/photos.py`, and skips duplicate `(inspection_id, file_hash)` uploads on lost-reply retries.
 - `POST /api/field-update/repair-requests` is real and creates a repair request linked to the inspection and asset (approval is owned by Member 1 in `asset-passport`).
 
 ## Data needed

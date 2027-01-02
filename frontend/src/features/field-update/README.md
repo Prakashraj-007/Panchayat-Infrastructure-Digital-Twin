@@ -10,7 +10,7 @@ Nearby assets, photo, checklist and offline status for field staff.
 - The update form asset and checklist still come from sample data (`GET /api/field-update/forms/{asset_id}`).
 - "Send update" saves a new inspection with its checklist, condition, and optional photo (with GPS, accuracy, and capture time) when `VITE_USE_MOCK=false`. Large photos (> 1.5 MB) are compressed in the browser before upload.
 - After an inspection is saved, staff can submit a repair request linked to it (`POST /api/field-update/repair-requests`). Officers approve or reject requests in `asset-passport` (Member 1).
-- The count of waiting updates. Only the online or offline state is real.
+- Offline inspections (with original capture time, GPS and photo blob) are stored per user in IndexedDB when `VITE_USE_MOCK=false`, show Pending / Failed / Synced status, and sync automatically when back online without duplicating records on retries.
 
 ## Data needed
 

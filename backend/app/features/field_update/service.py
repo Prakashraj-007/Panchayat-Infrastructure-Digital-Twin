@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
@@ -6,7 +7,7 @@ from fastapi import HTTPException, UploadFile
 from app.core.auth import officers_only
 from app.core.database import Database
 from app.core.errors import not_found
-from app.core.photos import save_photo
+from app.core.photos import MAX_BYTES, save_photo
 from app.core.sample import sample_asset
 from app.core.schemas import Saved
 from app.features.field_update.schemas import (
@@ -49,13 +50,20 @@ def save_update(db: Database, update: FieldUpdate) -> SavedUpdate:
     rows = db.select("assets", select="id", code=f"eq.{update.asset_id}")
     if not rows:
         not_found(f"asset {update.asset_id}")
+    asset_uuid = rows[0]["id"]
+    inspection_id = str(update.id) if update.id is not None else str(uuid4())
+    if update.id is not None:
+        existing = db.select("inspections", select="id,asset_id", id=f"eq.{inspection_id}")
+        if existing:
+            if existing[0]["asset_id"] != asset_uuid:
+                raise HTTPException(409, "This inspection ID was already used for another asset.")
+            return SavedUpdate(saved=True, inspection_id=inspection_id)
     captured_at = update.captured_at or datetime.now(timezone.utc)
     if captured_at.tzinfo is None:
         captured_at = captured_at.replace(tzinfo=timezone.utc)
-    inspection_id = str(uuid4())
     db.insert("inspections", {
         "id": inspection_id,
-        "asset_id": rows[0]["id"],
+        "asset_id": asset_uuid,
         "condition": update.condition,
         "checklist": update.checklist,
         "notes": update.notes.strip() or None,
@@ -76,6 +84,19 @@ def add_photo(
     rows = db.select("inspections", select="id,asset_id", id=f"eq.{inspection_id}")
     if not rows:
         not_found("this inspection")
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) <= MAX_BYTES:
+        digest = sha256(data).hexdigest()
+        existing = db.select(
+            "photos",
+            select="id",
+            inspection_id=f"eq.{inspection_id}",
+            file_hash=f"eq.{digest}",
+            limit="1",
+        )
+        if existing:
+            return Saved(saved=True)
+    file.file.seek(0)
     save_photo(
         db,
         rows[0]["asset_id"],

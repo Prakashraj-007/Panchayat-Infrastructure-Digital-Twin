@@ -22,6 +22,7 @@ export interface UpdateForm {
 }
 
 export interface FieldUpdate {
+  id?: string
   assetId: string
   condition: Condition
   checklist: Record<string, boolean>

@@ -27,6 +27,7 @@ class UpdateForm(ApiModel):
 
 
 class FieldUpdate(ApiModel):
+    id: UUID | None = None
     asset_id: str = Field(min_length=1, max_length=100)
     condition: Condition
     checklist: dict[str, bool] = Field(default_factory=dict)
